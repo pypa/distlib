@@ -26,6 +26,11 @@ __all__ = ['interpret']
 
 _VERSION_PATTERN = re.compile(r'((\d+(\.\d+)*\w*)|\'(\d+(\.\d+)*\w*)\'|\"(\d+(\.\d+)*\w*)\")')
 _VERSION_MARKERS = {'python_version', 'python_full_version', 'implementation_version'}
+_ASCII_LOWER = str.maketrans('ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz')
+
+
+def _ascii_lower(s):
+    return s.translate(_ASCII_LOWER)
 
 
 def _is_version_marker(s):
@@ -100,6 +105,9 @@ class Evaluator(object):
             elif _is_version_marker(elhs) and op in ('in', 'not in'):
                 lhs = LV(lhs)
                 rhs = _get_versions(rhs)
+            if op == '===' and (_is_version_marker(elhs) or _is_version_marker(erhs)):
+                lhs = _ascii_lower(lhs)
+                rhs = _ascii_lower(rhs)
             result = self.operations[op](lhs, rhs)
         return result
 
