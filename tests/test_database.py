@@ -498,6 +498,12 @@ class TestDatabase(LoggingCatcher, FakeDistsMixin, DistlibTestCase):
         checkLists(test_list, [])
 
     @requires_zlib
+    def test_provides_distribution_is_case_insensitive(self):
+        d = DistributionPath()
+        names = [dist.name for dist in d.provides_distribution('TRUFFLES')]
+        self.assertEqual(sorted(names), ['choxie', 'towel-stuff'])
+
+    @requires_zlib
     def test_yield_distribution(self):
         # tests the internal function _yield_distributions
         checkLists = lambda x, y: self.assertEqual(sorted(x), sorted(y))

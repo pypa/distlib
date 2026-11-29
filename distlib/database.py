@@ -257,6 +257,7 @@ class DistributionPath(object):
         :type name: string
         :type version: string
         """
+        name = name.lower()
         matcher = None
         if version is not None:
             try:
