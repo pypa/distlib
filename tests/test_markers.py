@@ -107,6 +107,12 @@ class MarkersTestCase(DistlibTestCase):
         self.assertTrue(interpret('python_full_version >= "3.12.0"', context))
         self.assertFalse(interpret('python_full_version < "3.12.0"', context))
 
+    def test_arbitrary_equality_is_not_version_comparison(self):
+        context = {'python_version': '3.11'}
+        self.assertFalse(interpret('python_version === "3.11.0"', context))
+        self.assertTrue(interpret('python_version === "3.11"', context))
+        self.assertTrue(interpret('"3.11" === python_version', context))
+
     def test_implementation_version_comparisons(self):
         operators = ('<', '<=', '==', '!=', '>=', '>')
         reversed_operators = ('>', '>=', '==', '!=', '<=', '<')
