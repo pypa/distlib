@@ -1896,26 +1896,25 @@ class PyPIRCFile(object):
                     # nothing set, let's try to get the default pypi
                     if 'pypi' in sections:
                         _servers = ['pypi']
-                else:
-                    for server in _servers:
-                        result = {'server': server}
-                        result['username'] = config.get(server, 'username')
+                for server in _servers:
+                    result = {'server': server}
+                    result['username'] = config.get(server, 'username')
 
-                        # optional params
-                        for key, default in (('repository', self.DEFAULT_REPOSITORY), ('realm', self.DEFAULT_REALM),
-                                             ('password', None)):
-                            if config.has_option(server, key):
-                                result[key] = config.get(server, key)
-                            else:
-                                result[key] = default
+                    # optional params
+                    for key, default in (('repository', self.DEFAULT_REPOSITORY), ('realm', self.DEFAULT_REALM),
+                                         ('password', None)):
+                        if config.has_option(server, key):
+                            result[key] = config.get(server, key)
+                        else:
+                            result[key] = default
 
-                        # work around people having "repository" for the "pypi"
-                        # section of their config set to the HTTP (rather than
-                        # HTTPS) URL
-                        if (server == 'pypi' and repository in (self.DEFAULT_REPOSITORY, 'pypi')):
-                            result['repository'] = self.DEFAULT_REPOSITORY
-                        elif (result['server'] != repository and result['repository'] != repository):
-                            result = {}
+                    # work around people having "repository" for the "pypi"
+                    # section of their config set to the HTTP (rather than
+                    # HTTPS) URL
+                    if (server == 'pypi' and repository in (self.DEFAULT_REPOSITORY, 'pypi')):
+                        result['repository'] = self.DEFAULT_REPOSITORY
+                    elif (result['server'] != repository and result['repository'] != repository):
+                        result = {}
             elif 'server-login' in sections:
                 # old format
                 server = 'server-login'

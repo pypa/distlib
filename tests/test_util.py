@@ -29,7 +29,7 @@ from distlib.compat import cache_from_source
 from distlib.util import (get_export_entry, ExportEntry, resolve, get_cache_base, path_to_cache_dir, zip_dir,
                           parse_credentials, ensure_slash, split_filename, EventMixin, Sequencer, unarchive, Progress,
                           iglob, RICH_GLOB, parse_requirement, get_extras, Configurator, read_exports, write_exports,
-                          FileOperator, is_string_sequence, get_package_data, convert_path)
+                          FileOperator, is_string_sequence, get_package_data, convert_path, PyPIRCFile)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 IN_GITHUB_WORKFLOW = in_github_workflow()
@@ -686,6 +686,16 @@ class UtilTestCase(DistlibTestCase):
         self.assertEqual(custom.p3.p1, 'c')
         self.assertEqual(cfg['d'], {'foo': 'bar', 'bar': 'baz'})
         self.assertEqual(cfg['e'], {'foo': 'bar', 'bar': 'baz'})
+
+    def test_pypirc_empty_index_servers_uses_pypi(self):
+        with tempfile.TemporaryDirectory() as td:
+            fn = os.path.join(td, '.pypirc')
+            with open(fn, 'w') as f:
+                f.write('[distutils]\nindex-servers =\n\n[pypi]\nusername = user\npassword = secret\n')
+            result = PyPIRCFile(fn).read()
+        self.assertEqual(result['server'], 'pypi')
+        self.assertEqual(result['username'], 'user')
+        self.assertEqual(result['password'], 'secret')
 
 
 def _speed_range(min_speed, max_speed):
