@@ -43,6 +43,7 @@ logger = logging.getLogger(__name__)
 
 IDENTIFIER = re.compile(r'^([\w\.-]+)\s*')
 VERSION_IDENTIFIER = re.compile(r'^([\w\.*+!-]+)\s*')
+UNICODE_VERSION_IDENTIFIER = re.compile(VERSION_IDENTIFIER.pattern, re.UNICODE)
 COMPARE_OP = re.compile(r'^(<=?|>=?|={2,3}|[~!]=)\s*')
 MARKER_OP = re.compile(r'^((<=?)|(>=?)|={2,3}|[~!]=|in|not\s+in)\s*')
 OR = re.compile(r'^or\b\s*')
@@ -159,7 +160,7 @@ def parse_requirement(req):
         i = remaining.find(']', 1)
         if i < 0:
             raise SyntaxError('unterminated extra: %s' % remaining)
-        s = remaining[1:i]
+        s = remaining[1:i].lstrip(' \t')
         remaining = remaining[i + 1:].lstrip()
         extras = []
         while s:
@@ -192,6 +193,8 @@ def parse_requirement(req):
                 raise SyntaxError('Invalid URL: %s' % uri)
             remaining = remaining[m.end():].lstrip()
         else:
+            # Python 2 needs an explicit flag for Unicode word characters in text.
+            version_identifier = UNICODE_VERSION_IDENTIFIER if isinstance(req, text_type) else VERSION_IDENTIFIER
 
             def get_versions(ver_remaining):
                 """
@@ -205,7 +208,7 @@ def parse_requirement(req):
                     while True:
                         op = m.groups()[0]
                         ver_remaining = ver_remaining[m.end():]
-                        m = VERSION_IDENTIFIER.match(ver_remaining)
+                        m = version_identifier.match(ver_remaining)
                         if not m:
                             raise SyntaxError('invalid version: %s' % ver_remaining)
                         v = m.groups()[0]
@@ -231,22 +234,22 @@ def parse_requirement(req):
                 i = remaining.find(')', 1)
                 if i < 0:
                     raise SyntaxError('unterminated parenthesis: %s' % remaining)
-                s = remaining[1:i]
+                s = remaining[1:i].lstrip(' \t')
                 remaining = remaining[i + 1:].lstrip()
                 # As a special diversion from PEP 508, allow a version number
                 # a.b.c in parentheses as a synonym for ~= a.b.c (because this
                 # is allowed in earlier PEPs)
                 if COMPARE_OP.match(s):
-                    versions, _ = get_versions(s)
+                    versions, s = get_versions(s)
                 else:
-                    m = VERSION_IDENTIFIER.match(s)
+                    m = version_identifier.match(s)
                     if not m:
                         raise SyntaxError('invalid constraint: %s' % s)
                     v = m.groups()[0]
                     s = s[m.end():].lstrip()
-                    if s:
-                        raise SyntaxError('invalid constraint: %s' % s)
                     versions = [('~=', v)]
+                if s:
+                    raise SyntaxError('invalid constraint: %s' % s)
 
     if remaining:
         if remaining[0] != ';':
@@ -878,7 +881,7 @@ def is_string_sequence(seq):
 
 PROJECT_NAME_AND_VERSION = re.compile('([a-z0-9_]+([.-][a-z_][a-z0-9_]*)*)-'
                                       '([a-z0-9_.+-]+)', re.I)
-PYTHON_VERSION = re.compile(r'-py(\d\.?\d?)')
+PYTHON_VERSION = re.compile(r'-py(\d\.?\d*)')
 
 
 def split_filename(filename, project_name=None):
