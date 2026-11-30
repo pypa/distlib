@@ -149,6 +149,9 @@ class UtilTestCase(DistlibTestCase):
         self.assertEqual(split_filename('python-gnupg-0.1'), ('python-gnupg', '0.1', None))
         self.assertEqual(split_filename('baklabel-1.0.3-2729-py3.2'), ('baklabel', '1.0.3-2729', '3.2'))
         self.assertEqual(split_filename('baklabel-1.0.3-2729-py27'), ('baklabel', '1.0.3-2729', '27'))
+        self.assertEqual(split_filename('baklabel-1.0.3-2729-py3.11'), ('baklabel', '1.0.3-2729', '3.11'))
+        self.assertEqual(split_filename('baklabel-1.0.3-2729-py310'), ('baklabel', '1.0.3-2729', '310'))
+        self.assertEqual(split_filename('greenlet-0.4.0-py3.12-win32'), ('greenlet', '0.4.0', '3.12'))
         self.assertEqual(split_filename('advpy-0.99b'), ('advpy', '0.99b', None))
         self.assertEqual(split_filename('asv_files-dev-20120501-01', 'asv_files'),
                          ('asv_files', 'dev-20120501-01', None))
@@ -1127,7 +1130,8 @@ class GlobTestCase(GlobTestCaseBase):
             self.assertIsNone(parse_requirement(empty))
 
         # Invalid requirements
-        for invalid in ('a (', 'a/', 'a$', 'a [', 'a () [],', 'a 1.2'):
+        for invalid in ('a (', 'a/', 'a$', 'a [', 'a () [],', 'a 1.2', 'a [ ab cd ]',
+                        'a ( )', 'a ( >= 1 < 2 )'):
             self.assertRaises(SyntaxError, parse_requirement, invalid)
 
         # Valid requirements
@@ -1148,6 +1152,14 @@ class GlobTestCase(GlobTestCaseBase):
         validate(r, ('a', None, None, 'a', None))
         r = parse_requirement('a (== 1.2.*, != 1.2.1.*)')
         validate(r, ('a', [('==', '1.2.*'), ('!=', '1.2.1.*')], None, 'a == 1.2.*, != 1.2.1.*', None))
+        r = parse_requirement('a [ ab, cd ] (\t>= 1.2, < 2.0\t)')
+        validate(r, ('a', [('>=', '1.2'), ('<', '2.0')], ['ab', 'cd'], 'a >= 1.2, < 2.0', None))
+        r = parse_requirement('a [\t ]')
+        validate(r, ('a', None, None, 'a', None))
+        r = parse_requirement('a ( 1.2 )')
+        validate(r, ('a', [('~=', '1.2')], None, 'a ~= 1.2', None))
+        r = parse_requirement(u'a ( == 1.0+\u0661 )')
+        self.assertEqual(r.constraints, [('==', u'1.0+\u0661')])
         r = parse_requirement('a @ http://domain.com/path#abc=def')
         validate(r, ('a', None, None, 'a', 'http://domain.com/path#abc=def'))
         # See issue #148
