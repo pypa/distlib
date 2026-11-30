@@ -1155,6 +1155,8 @@ class GlobTestCase(GlobTestCaseBase):
         validate(r, ('a', None, None, 'a', None))
         r = parse_requirement('a ( 1.2 )')
         validate(r, ('a', [('~=', '1.2')], None, 'a ~= 1.2', None))
+        r = parse_requirement(u'a ( == 1.0+\u0661 )')
+        self.assertEqual(r.constraints, [('==', u'1.0+\u0661')])
         r = parse_requirement('a @ http://domain.com/path#abc=def')
         validate(r, ('a', None, None, 'a', 'http://domain.com/path#abc=def'))
         # See issue #148
