@@ -607,6 +607,18 @@ class TestDatabase(LoggingCatcher, FakeDistsMixin, DistlibTestCase):
         self.assertIsInstance(dist, EggInfoDistribution)
         self.assertEqual(dist.modules, ['banana', 'cavendish'])
 
+    def test_modules_from_egg_info_dir(self):
+        # An .egg-info directory keeps top_level.txt next to PKG-INFO, the
+        # same layout as an .egg directory, and it should be read too.
+        egginfo = os.path.join(self.fake_dists_path, 'widget-1.2.3.egg-info')
+        os.mkdir(egginfo)
+        with open(os.path.join(egginfo, 'PKG-INFO'), 'w') as f:
+            f.write('Metadata-Version: 1.1\nName: widget\nVersion: 1.2.3\n\n')
+        with open(os.path.join(egginfo, 'top_level.txt'), 'w') as f:
+            f.write('widget\nwidget_sub\n')
+        dist = EggInfoDistribution(egginfo)
+        self.assertEqual(dist.modules, ['widget', 'widget_sub'])
+
 
 class DataFilesTestCase(GlobTestCaseBase):
 

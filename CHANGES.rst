@@ -11,6 +11,12 @@ Released: Not yet.
     - Add ``text_open()``, used instead of ``codecs.open()``, which is deprecated
       in Python 3.14.
 
+- database
+
+    - Read ``top_level.txt`` from ``.egg-info`` directories, so that
+      ``EggInfoDistribution.modules`` is populated for that layout, as it
+      already is for the ``.egg`` and ``.dist-info`` layouts.
+
 - resources
 
     - Skip resource children that no longer exist during iteration.
