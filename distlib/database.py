@@ -943,8 +943,8 @@ class EggInfoDistribution(BaseInstalledDistribution):
             if os.path.isdir(path):
                 req_path = os.path.join(path, 'requires.txt')
                 requires = parse_requires_path(req_path)
-                path = os.path.join(path, 'PKG-INFO')
                 tl_path = os.path.join(path, 'top_level.txt')
+                path = os.path.join(path, 'PKG-INFO')
             metadata = Metadata(path=path, scheme='legacy')
         else:
             raise DistlibException('path must end with .egg-info or .egg, '
