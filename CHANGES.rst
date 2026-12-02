@@ -9,7 +9,7 @@ Released: Not yet.
 - compat
 
     - Add ``text_open()``, used instead of ``codecs.open()``, which is deprecated
-      in Python 3.14.
+      in Python 3.14. Thanks to mao (maoxor) for the patch.
 
 - database
 
@@ -17,19 +17,40 @@ Released: Not yet.
       ``EggInfoDistribution.modules`` is populated for that layout, as it
       already is for the ``.egg`` and ``.dist-info`` layouts.
 
+- manifest
+
+    - Preserve regular-file symlinks in manifest discovery. Thanks to
+      Aryan Ganjoo for the patch.
+
+    - Raise ``DistlibException`` on empty manifest directives. Thanks to
+      Jeffrey D. Cooney for the patch.
+
+- markers
+
+    - Compare implementation_version markers numerically. Thanks to Jeffrey D. Cooney
+      for the patch.
+
 - resources
 
+    - Fix resource lookup for explicit empty ZIP directories. Thanks to
+      Hulk (hulkbig) for the patch.
+
     - Skip resource children that no longer exist during iteration.
+      Thanks to Jeffrey D. Cooney for the patch.
 
 - util
 
     - Raise ``SyntaxError`` rather than ``IndexError`` for environment markers
-      missing a closing parenthesis.
+      missing a closing parenthesis. Thanks to Yuki Morikawa for the patch.
 
     - Preserve current bytecode caches and honor the requested optimization
-      level when compiling source files.
+      level when compiling source files. Thanks to Jeffrey D. Cooney for the patch.
 
     - Remove dangling symbolic links when ensuring that a path is removed.
+      Thanks to Jeffrey D. Cooney for the patch.
+
+    - Keep the epoch separator in requirement version tokens. Thanks to
+      Lim Jooyoung for the patch.
 
 - version
 
@@ -37,6 +58,7 @@ Released: Not yet.
 
     - Parse versions with many trailing-zero release segments in linear rather
       than quadratic time, so a crafted version string cannot stall the parser.
+      Thanks to BHAWESHBHASKAR for the patch.
 
 - wheel
 
