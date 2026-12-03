@@ -1720,6 +1720,14 @@ Classes
 
    This class represents a distribution's metadata.
 
+   .. attribute:: dictionary
+
+      The metadata mapping in distlib's JSON format. For JSON input, this is
+      the underlying mapping. For metadata read from package headers, this
+      property converts a subset of the header fields to the JSON format.
+      Use :meth:`todict` for recognized fields from package headers and
+      :attr:`urls` for project, home, and download URLs in either format.
+
    .. attribute:: urls
 
       A pair of dictionaries: the first maps ``Project-URL`` labels to URLs;
@@ -1737,7 +1745,10 @@ Classes
 
    .. method:: todict()
 
-      Returns the metadata as a dictionary.
+      For metadata read from package headers, return the recognized fields with
+      lowercase, underscore-separated keys such as ``project_url``. For JSON
+      metadata, return only the fields used by the package index, such as
+      ``name``, ``version``, and ``summary``.
 
 
 The ``distlib.markers`` package
