@@ -888,6 +888,11 @@ class Metadata(object):
 
     @property
     def dictionary(self):
+        """Return the distlib JSON mapping or a conversion of package headers.
+
+        Use ``todict()`` for recognized fields from package headers and ``urls``
+        for project, home, and download URLs in either format.
+        """
         if self._legacy:
             return self._from_legacy()
         return self._data
@@ -929,6 +934,7 @@ class Metadata(object):
             self._validate_mapping(self._data, self.scheme)
 
     def todict(self):
+        """Return recognized package header fields or JSON metadata index fields."""
         if self._legacy:
             return self._legacy.todict(True)
         else:
