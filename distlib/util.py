@@ -375,6 +375,7 @@ def read_exports(stream):
             cp.readfp(stream)
 
     cp = configparser.ConfigParser()
+    cp.optionxform = str  # entry point names are case-sensitive
     try:
         read_stream(cp, stream)
     except configparser.MissingSectionHeaderError:
@@ -400,6 +401,7 @@ def write_exports(exports, stream):
         # needs to be a text stream
         stream = codecs.getwriter('utf-8')(stream)
     cp = configparser.ConfigParser()
+    cp.optionxform = str  # entry point names are case-sensitive
     for k, v in exports.items():
         # TODO check k, v for valid values
         cp.add_section(k)

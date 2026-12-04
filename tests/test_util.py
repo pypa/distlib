@@ -1207,6 +1207,16 @@ class GlobTestCase(GlobTestCaseBase):
         finally:
             os.remove(fn)
 
+    def test_exports_name_case(self):
+        stream = io.BytesIO(b'[console_scripts]\nFooBar = a:b\n')
+        exports = read_exports(stream)
+        self.assertEqual(list(exports['console_scripts']), ['FooBar'])
+        self.assertEqual(exports['console_scripts']['FooBar'].name, 'FooBar')
+
+        stream = io.BytesIO()
+        write_exports(exports, stream)
+        self.assertIn(b'FooBar = a:b', stream.getvalue())
+
     def test_get_extras(self):
         cases = (
             (['*'], ['i18n'], set(['i18n'])),
