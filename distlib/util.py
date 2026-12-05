@@ -189,7 +189,8 @@ def parse_requirement(req):
             # is a bit crude. See bpo-20271, bpo-23505. Python doesn't
             # always parse invalid URLs correctly - it should raise
             # exceptions for malformed URLs
-            if not (t.scheme and t.netloc):
+            # A file URL usually has an empty netloc, as in file:///path
+            if not (t.scheme and (t.netloc or t.scheme == 'file' and t.path)):
                 raise SyntaxError('Invalid URL: %s' % uri)
             remaining = remaining[m.end():].lstrip()
         else:
