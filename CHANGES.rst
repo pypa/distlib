@@ -52,6 +52,9 @@ Released: Not yet.
     - Keep the epoch separator in requirement version tokens. Thanks to
       Lim Jooyoung for the patch.
 
+    - Accept a ``file:///`` URL, which has an empty netloc, in a requirement.
+      Thanks to Chandan Kumar for the patch.
+
 - version
 
     - Return no exact version for wildcard prefix constraints.
