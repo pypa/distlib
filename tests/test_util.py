@@ -1162,6 +1162,8 @@ class GlobTestCase(GlobTestCaseBase):
         self.assertEqual(r.constraints, [('==', u'1.0+\u0661')])
         r = parse_requirement('a @ http://domain.com/path#abc=def')
         validate(r, ('a', None, None, 'a', 'http://domain.com/path#abc=def'))
+        r = parse_requirement('a @ file:///path/to/a.tar.gz')
+        validate(r, ('a', None, None, 'a', 'file:///path/to/a.tar.gz'))
         # See issue #148
         r = parse_requirement('a >=3.6')
         validate(r, ('a', [('>=', '3.6')], None, 'a >= 3.6', None))
