@@ -966,8 +966,13 @@ class Wheel(object):
                     if '..' in u_arcname:
                         raise DistlibException('invalid entry in '
                                                'wheel: %r' % u_arcname)
+                    # Could use the line below to prevent path escape, but this happens silently
+                    # and the better approach is to raise an exception if an escaping path is seen
+                    # path = zf.extract(zinfo, workdir)
                     zf.extract(zinfo, workdir)
-                    path = os.path.join(workdir, convert_path(u_arcname))
+                    path = os.path.join(workdir, convert_path(u_arcname))  # allows path escape, so check follows
+                    if not is_in_directory(path, workdir):
+                        raise DistlibException('Wheel member escapes installation directory: %r' % u_arcname)
                     path_map[u_arcname] = path
 
             # Remember the version.

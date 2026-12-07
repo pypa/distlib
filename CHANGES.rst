@@ -97,6 +97,8 @@ Released: Not yet.
       ``is_compatible()``, rather than scan all the compatible tags.
       Thanks to Gal Be for the patch.
 
+    - Fix path escape in Wheel.update(). Thanks to vdb for the report.
+
 
 0.4.4
 ~~~~~

@@ -13,6 +13,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import zipfile
 
 from compat import unittest
 from support import DistlibTestCase
@@ -832,6 +833,36 @@ class WheelTestCase(DistlibTestCase):
         with self.assertRaises(DistlibException) as ctx:
             w.install(paths, maker)
         self.assertIn('Wheel member escapes installation directory', str(ctx.exception))
+
+    def test_wheel_update_path_escape(self):
+        outside = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, outside)
+        secret = os.path.join(outside, 'secret.txt')
+        with open(secret, 'w') as f:
+            f.write('OUTSIDE-CONTENT')
+
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d)
+
+        whl = os.path.join(d, 'demo-1.0-py3-none-any.whl')
+        with zipfile.ZipFile(whl, 'w') as z:
+            z.writestr('demo/__init__.py', '')
+            z.writestr('demo-1.0.dist-info/METADATA',
+                       'Metadata-Version: 2.1\nName: demo\nVersion: 1.0\n')
+            z.writestr('demo-1.0.dist-info/WHEEL',
+                       'Wheel-Version: 1.0\nGenerator: t\nRoot-Is-Purelib: true\nTag: py3-none-any\n')
+            z.writestr('demo-1.0.dist-info/RECORD', '')
+            z.writestr(secret, 'placeholder')          # absolute entry name
+
+        seen = {}
+
+        def modifier(path_map, **kw):
+            seen.update(path_map)
+            return True
+
+        with self.assertRaises(DistlibException) as ctx:
+            Wheel(whl).update(modifier)
+        self.assertIn(secret, str(ctx.exception))
 
 
 if __name__ == '__main__':  # pragma: no cover
