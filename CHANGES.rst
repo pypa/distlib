@@ -36,6 +36,12 @@ Released: Not yet.
     - Compare implementation_version markers numerically. Thanks to Jeffrey D. Cooney
       for the patch.
 
+- metadata
+
+    - Convert the ``Keywords`` header of legacy metadata to ``keywords`` when
+      the metadata is exposed as the JSON mapping, so that
+      ``Metadata.dictionary`` and ``Metadata.write()`` no longer drop it.
+
 - resources
 
     - Fix resource lookup for explicit empty ZIP directories. Thanks to

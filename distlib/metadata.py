@@ -955,7 +955,7 @@ class Metadata(object):
                 else:
                     nk = k
                 result[nk] = lmd[k]
-        kw = lmd.get('Keywords', [])
+        kw = lmd.get('keywords', [])
         if kw == ['']:
             kw = []
         result['keywords'] = kw
