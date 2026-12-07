@@ -49,6 +49,25 @@ def _match_compatible(lhs, rhs):
     return (version >= constraint and version._parts[0] == constraint._parts[0] and release[:len(prefix)] == prefix)
 
 
+def _match_wildcard(lhs, rhs):
+    """Prefix matching, as in ``== 3.13.*``: compare the release up to the prefix's length."""
+    version, prefix = NV(str(lhs)), NV(str(rhs)[:-2])
+    clause = prefix._release_clause
+    release = version._release_clause + (0, ) * len(clause)
+    return version._parts[0] == prefix._parts[0] and release[:len(clause)] == clause
+
+
+def _is_wildcard(marker, op, other):
+    """True for ``python_version == "3.13.*"`` (or ``!=``), where ``other`` is the evaluated literal."""
+    if not (_is_version_marker(marker) and op in ('==', '!=') and other.endswith('.*')):
+        return False
+    try:
+        NV(other[:-2])
+    except Exception:
+        return False
+    return True
+
+
 class Evaluator(object):
     """
     This class is used to evaluate marker expressions.
@@ -93,6 +112,9 @@ class Evaluator(object):
 
             lhs = self.evaluate(elhs, context)
             rhs = self.evaluate(erhs, context)
+            if _is_literal(erhs) and _is_wildcard(elhs, op, rhs):
+                result = _match_wildcard(lhs, rhs)
+                return result if op == '==' else not result
             if ((_is_version_marker(elhs) or _is_version_marker(erhs)) and
                     op in ('<', '<=', '>', '>=', '===', '==', '!=', '~=')):
                 lhs = LV(lhs)

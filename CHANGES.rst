@@ -27,6 +27,10 @@ Released: Not yet.
 
 - markers
 
+    - Accept a wildcard in ``==`` and ``!=`` comparisons of ``python_version``,
+      ``python_full_version`` and ``implementation_version`` markers, as in
+      ``python_version == "3.13.*"``.
+
     - Compare implementation_version markers numerically. Thanks to Jeffrey D. Cooney
       for the patch.
 

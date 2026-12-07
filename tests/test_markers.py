@@ -101,6 +101,26 @@ class MarkersTestCase(DistlibTestCase):
             ('3.11rc1', True),
         ])
 
+    def test_wildcard_equality(self):
+        cases = [
+            ('python_version == "3.*"', '3.13', True),
+            ('python_version == "3.*"', '4.0', False),
+            ('python_version != "3.*"', '3.13', False),
+            ('python_version != "3.*"', '2.7', True),
+            ('python_version == "3.13.*"', '3.13', True),
+            ('python_version == "3.13.*"', '3.12', False),
+            ('python_version == "3.13.0.*"', '3.13', True),
+            ('python_full_version == "3.13.*"', '3.13.18', True),
+            ('python_full_version == "3.13.*"', '3.130.1', False),
+            ('python_full_version == "3.13.*"', '3.13.0rc1', True),
+            ('python_full_version != "3.13.*"', '3.14.0', True),
+            ('implementation_version == "7.3.*"', '7.3.15', True),
+            ('implementation_version == "1!3.*"', '3.1', False),
+        ]
+        for marker, version, expected in cases:
+            variable = marker.split()[0]
+            self.assertEqual(interpret(marker, {variable: version}), expected, (marker, version))
+
     def test_other_version_operators_keep_legacy_labels(self):
         context = {'python_full_version': '3.13.0a1+'}
         self.assertTrue(interpret('python_full_version == "3.13.0a1+"', context))
