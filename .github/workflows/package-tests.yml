@@ -5,6 +5,7 @@ on:
     paths-ignore:
       - 'LICENSE.*'
       - 'README.*'
+      - 'CHANGES.rst'
       - '.github/ISSUE-TEMPLATE/**'
       - 'docs/**'
       - '.hgignore'
@@ -14,10 +15,13 @@ on:
     paths-ignore:
       - 'LICENSE.*'
       - 'README.*'
+      - 'CHANGES.rst'
       - '.github/ISSUE-TEMPLATE/**'
       - 'docs/**'
       - '.hgignore'
       - '.gitignore'
+
+  workflow_dispatch:
 
 jobs:
   build:
@@ -27,10 +31,6 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
         python-version: ['3.10', '3.11', '3.12', '3.13', '3.13t', '3.14', '3.14t', '3.15', '3.15t', 'pypy-2.7', 'pypy-3.9', 'pypy-3.10', 'pypy-3.11']
-#        exclude:
-          # Failing, seemingly not through anything we're doing ...
-#          - os: windows-latest
-#            python-version: '3.13t'
 
     steps:
     - uses: actions/checkout@v7

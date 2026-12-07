@@ -16,6 +16,7 @@ Released: Not yet.
     - Read ``top_level.txt`` from ``.egg-info`` directories, so that
       ``EggInfoDistribution.modules`` is populated for that layout, as it
       already is for the ``.egg`` and ``.dist-info`` layouts.
+      Thanks to QianEric for the patch.
 
 - manifest
 
@@ -30,6 +31,7 @@ Released: Not yet.
     - Accept a wildcard in ``==`` and ``!=`` comparisons of ``python_version``,
       ``python_full_version`` and ``implementation_version`` markers, as in
       ``python_version == "3.13.*"``.
+      Thanks to Chandan Kumar for the patch.
 
     - Compare implementation_version markers numerically. Thanks to Jeffrey D. Cooney
       for the patch.
@@ -59,18 +61,35 @@ Released: Not yet.
     - Accept a ``file:///`` URL, which has an empty netloc, in a requirement.
       Thanks to Chandan Kumar for the patch.
 
+    - Accept whitespace inside requirement extras and parentheses.
+      Thanks to sulaiman for the patch.
+
+    - Keep multi-digit Python versions in ``split_filename()``. Thanks to
+      Syed Ahnaf Raza for the patch.
+
 - version
 
     - Return no exact version for wildcard prefix constraints.
+      Thanks to hassan for the patch.
 
     - Parse versions with many trailing-zero release segments in linear rather
       than quadratic time, so a crafted version string cannot stall the parser.
       Thanks to BHAWESHBHASKAR for the patch.
 
+    - Accept separators before development release numbers.
+      Thanks to Ivan for the patch.
+
+    - Exclude only post-releases and pre-releases of V in >V and <V.
+      Thanks to Chandan Kumar for the patch.
+
+    - Keep the case of entrypoint names in ``read_exports()`` and ``write_exports()``.
+      Thanks to Chandan Kumar for the patch.
+
 - wheel
 
     - Look up the tags of a wheel in the set of compatible tags in
       ``is_compatible()``, rather than scan all the compatible tags.
+      Thanks to Gal Be for the patch.
 
 
 0.4.4
