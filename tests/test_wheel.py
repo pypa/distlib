@@ -862,6 +862,9 @@ class WheelTestCase(DistlibTestCase):
 
         with self.assertRaises(DistlibException) as ctx:
             Wheel(whl).update(modifier)
+        # Normalise path for comparison
+        if os.name == 'nt':
+            secret = secret.replace(os.sep, '/')
         self.assertIn(secret, str(ctx.exception))
 
 
