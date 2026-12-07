@@ -684,6 +684,27 @@ class MetadataTestCase(LoggingCatcher, TempdirManager, DistlibTestCase):
         d2 = nmd.todict()
         self.assertEqual(d1, d2)
 
+    def test_legacy_keywords_conversion(self):
+        # todict() keys are lowercase attribute names, so the Keywords
+        # header has to be looked up as 'keywords'.
+        sfn = os.path.join(HERE, 'PKG-INFO')
+        md = Metadata(path=sfn)
+        self.assertEqual(md.keywords, ['keyring', 'password', 'crypt'])
+        self.assertEqual(md.todict()['keywords'], ['keyring', 'password', 'crypt'])
+        self.assertEqual(md.dictionary['keywords'], ['keyring', 'password', 'crypt'])
+
+        # An empty Keywords header converts to an empty list, not to [''].
+        md = Metadata(fileobj=StringIO('Metadata-Version: 1.1\nName: foo\nVersion: 1.0\nKeywords:\n'))
+        self.assertEqual(md.dictionary['keywords'], [])
+
+        # Metadata without a Keywords header keeps the empty list.
+        md = Metadata(mapping={
+            'name': 'project',
+            'version': '1.0',
+            'summary': 'xxx'
+        })
+        self.assertEqual(md.dictionary['keywords'], [])
+
     def test_valid(self):
         """
         Tests to check that missing and invalid metadata is caught.
