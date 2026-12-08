@@ -314,6 +314,26 @@ def _match_prefix(x, y):
     return x[n] == '.'
 
 
+def _match_release_prefix(version, constraint, epoch=None):
+    """Whether the release segment of ``version`` starts with that of ``constraint``, as in ``==1.2.*``.
+
+    The epochs must be equal, and the release of the version is padded with zeros, so ``1`` matches ``==1.0.*``.
+    Pre-releases, post-releases and development releases of a matching release match too.
+    """
+    c = PEP440_VERSION_RE.match(str(constraint).strip())
+    v = PEP440_VERSION_RE.match(str(version).strip())
+    if c is None or v is None or c.group(4) or c.group(7) or c.group(10) or c.group(13):
+        return _match_prefix(version, constraint)
+    c_epoch = int(c.group(1)[:-1]) if c.group(1) else 0
+    if epoch is not None:
+        c_epoch = epoch
+    v_epoch = int(v.group(1)[:-1]) if v.group(1) else 0
+    c_release = tuple(map(int, c.group(2).split('.')))
+    v_release = tuple(map(int, v.group(2).split('.')))
+    v_release += (0,) * (len(c_release) - len(v_release))
+    return c_epoch == v_epoch and v_release[:len(c_release)] == c_release
+
+
 class NormalizedMatcher(Matcher):
     version_class = NormalizedVersion
 
@@ -375,7 +395,7 @@ class NormalizedMatcher(Matcher):
         if not prefix:
             result = (version == constraint)
         else:
-            result = _match_prefix(version, constraint)
+            result = _match_release_prefix(version, constraint)
         return result
 
     def _match_arbitrary(self, version, constraint, prefix):
@@ -386,7 +406,7 @@ class NormalizedMatcher(Matcher):
         if not prefix:
             result = (version != constraint)
         else:
-            result = not _match_prefix(version, constraint)
+            result = not _match_release_prefix(version, constraint)
         return result
 
     def _match_compatible(self, version, constraint, prefix):
@@ -401,7 +421,7 @@ class NormalizedMatcher(Matcher):
         if len(release_clause) > 1:
             release_clause = release_clause[:-1]
         pfx = '.'.join([str(i) for i in release_clause])
-        return _match_prefix(version, pfx)
+        return _match_release_prefix(version, pfx, constraint._parts[0])
 
 
 _REPLACEMENTS = (

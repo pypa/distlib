@@ -467,6 +467,24 @@ class VersionTestCase(DistlibTestCase):
         self.assertTrue(NM('Dummy (==1.2.*)').match('1.2'))
         self.assertTrue(NM('Dummy (==1.2.*)').match('1.2.3'))
 
+    def test_matcher_prefix_release(self):
+        # The release of the version is padded with zeros, so 1 is in 1.0.*
+        self.assertTrue(NM('Dummy (==1.0.*)').match('1'))
+        self.assertFalse(NM('Dummy (!=1.0.*)').match('1'))
+        self.assertFalse(NM('Dummy (==1.1.*)').match('1'))
+        # A pre-release of a matching release matches too
+        self.assertTrue(NM('Dummy (==1.0.*)').match('1.0rc1'))
+        self.assertTrue(NM('Dummy (==1.0.*)').match('1.0.dev1'))
+        self.assertFalse(NM('Dummy (==1.0.*)').match('1.1rc1'))
+        # An explicit zero epoch is the same as no epoch
+        self.assertTrue(NM('Dummy (==12.*)').match('0!12.3'))
+        self.assertTrue(NM('Dummy (==0!12.*)').match('12.3'))
+        self.assertFalse(NM('Dummy (==1!12.*)').match('12.3'))
+        self.assertTrue(NM('Dummy (==1!12.*)').match('1!12.3'))
+        self.assertTrue(NM('Dummy (~=2.0)').match('0!2.2'))
+        self.assertTrue(NM('Dummy (~=1!2.0)').match('1!2.2'))
+        self.assertFalse(NM('Dummy (~=1!2.0)').match('2.2'))
+
     def test_matcher_name(self):
         # Test that names are parsed the right way
 
