@@ -22,7 +22,7 @@ from distlib import DistlibException
 from distlib.compat import text_type, StringIO
 from distlib.metadata import Metadata, METADATA_FILENAME, LEGACY_METADATA_FILENAME
 from distlib.database import (InstalledDistribution, EggInfoDistribution, BaseInstalledDistribution, EXPORTS_FILENAME,
-                              DistributionPath, make_graph, get_required_dists, get_dependent_dists)
+                              Distribution, DistributionPath, make_graph, get_required_dists, get_dependent_dists)
 from distlib.util import get_resources_dests, CSVReader, read_exports
 
 from test_util import GlobTestCaseBase
@@ -864,6 +864,36 @@ class DepGraphTestCase(LoggingCatcher, DistlibTestCase):
 
         deps = [d.name for d in get_dependent_dists(dists, towel)]
         self.checkLists(['choxie'], deps)
+
+    def test_dependent_dists_no_duplicates(self):
+        # A dependency diamond: 'outer' requires both 'middle' and 'base', and
+        # 'middle' requires 'base', so 'base' is depended on along two paths.
+        # Each dependent must be reported once, whatever order the graph is
+        # walked in.
+
+        def make_dist(name, requires):
+            metadata = Metadata()
+            metadata.name = name
+            metadata.version = '1.0'
+            metadata.run_requires = [{'requires': requires}]
+            return Distribution(metadata)
+
+        base = make_dist('base', [])
+        outer = make_dist('outer', ['middle', 'base'])
+        middle = make_dist('middle', ['base'])
+        dists = [base, outer, middle]
+
+        deps = [d.name for d in get_dependent_dists(dists, base)]
+        self.checkLists(['outer', 'middle'], deps)
+
+        # The same holds when the dependents require each other, so that the
+        # walk revisits them.
+        ping = make_dist('ping', ['pong', 'base'])
+        pong = make_dist('pong', ['ping', 'base'])
+        dists = [base, ping, pong]
+
+        deps = [d.name for d in get_dependent_dists(dists, base)]
+        self.checkLists(['ping', 'pong'], deps)
 
     def test_required_dists(self):
         dists = self.get_dists(self.DISTROS_DIST + ('truffles', 'bacon', 'banana', 'coconuts-aster'), True)
