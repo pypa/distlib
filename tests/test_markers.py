@@ -121,6 +121,17 @@ class MarkersTestCase(DistlibTestCase):
             variable = marker.split()[0]
             self.assertEqual(interpret(marker, {variable: version}), expected, (marker, version))
 
+    def test_variable_or_string_alone_is_not_a_marker(self):
+        for marker in ('python_version', "'a'", '(python_version)',
+                       'python_version and os_name == "posix"',
+                       'os_name == "posix" or python_version'):
+            self.assertRaises(SyntaxError, parse_marker, marker)
+            self.assertRaises(SyntaxError, interpret, marker)
+        self.assertRaises(SyntaxError, parse_requirement, 'foo ; python_version')
+        self.assertRaises(SyntaxError, parse_requirement, 'foo ; "a"')
+        self.assertTrue(interpret('os_name == "posix"', {'os_name': 'posix'}))
+        self.assertTrue(interpret('(os_name == "posix")', {'os_name': 'posix'}))
+
     def test_other_version_operators_keep_legacy_labels(self):
         context = {'python_full_version': '3.13.0a1+'}
         self.assertTrue(interpret('python_full_version == "3.13.0a1+"', context))
