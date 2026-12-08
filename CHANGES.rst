@@ -32,6 +32,10 @@ Released: Not yet.
 
 - markers
 
+    - Raise ``SyntaxError`` for a marker that is a variable or a string alone, such as
+      ``python_version`` in ``foo ; python_version``. It was accepted, and
+      ``interpret()`` returned the value of the variable, so the requirement always applied.
+
     - Accept a wildcard in ``==`` and ``!=`` comparisons of ``python_version``,
       ``python_full_version`` and ``implementation_version`` markers, as in
       ``python_version == "3.13.*"``.

@@ -114,6 +114,9 @@ def parse_marker(marker_string):
                 remaining = remaining[m.end():]
                 rhs, remaining = marker_var(remaining)
                 lhs = {'op': op, 'lhs': lhs, 'rhs': rhs}
+            if not isinstance(lhs, dict):
+                # A variable or a string alone is not a marker expression.
+                raise SyntaxError('expected a comparison: %s' % lhs)
             result = lhs
         return result, remaining
 
