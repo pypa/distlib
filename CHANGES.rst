@@ -18,6 +18,10 @@ Released: Not yet.
       already is for the ``.egg`` and ``.dist-info`` layouts.
       Thanks to QianEric for the patch.
 
+    - Report each dependent distribution once in ``get_dependent_dists()``, so
+      that a distribution reached along more than one path is no longer listed
+      twice.
+
 - manifest
 
     - Preserve regular-file symlinks in manifest discovery. Thanks to

@@ -1274,13 +1274,16 @@ def get_dependent_dists(dists, dist):
     graph = make_graph(dists)
 
     dep = [dist]  # dependent distributions
+    seen = set(dep)  # distributions already queued, so none is queued twice
     todo = graph.reverse_list[dist]  # list of nodes we should inspect
+    seen.update(todo)
 
     while todo:
         d = todo.pop()
         dep.append(d)
         for succ in graph.reverse_list[d]:
-            if succ not in dep:
+            if succ not in seen:
+                seen.add(succ)
                 todo.append(succ)
 
     dep.pop(0)  # remove dist from dep, was there to prevent infinite loops
