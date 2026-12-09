@@ -22,6 +22,10 @@ Released: Not yet.
       that a distribution reached along more than one path is no longer listed
       twice.
 
+    - Prefix the digest returned by ``get_hash()`` with the hasher that produced
+      it, so that ``check_installed_files()`` no longer reports every file as
+      modified when a ``RECORD`` entry names a hash other than the default.
+
 - manifest
 
     - Preserve regular-file symlinks in manifest discovery. Thanks to
