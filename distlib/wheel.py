@@ -1061,12 +1061,20 @@ def compatible_tags():
                 matches.append('intel')
             if arch in ('i386', 'x86_64', 'intel', 'ppc', 'ppc64'):
                 matches.append('universal')
-            while minor >= 0:
+            # This and the earlier macOS releases: macOS 11 and later have
+            # minor version 0, and macOS 10.16 stood in for macOS 11 on x86_64
+            # (arm64 has never run macOS 10.x).
+            major = int(major)
+            releases = [(major, n) for n in range(minor, -1, -1)]
+            if major > 10:
+                releases.extend((n, 0) for n in range(major - 1, 10, -1))
+                if arch != 'arm64':
+                    releases.extend((10, n) for n in range(16, -1, -1))
+            for rel_major, rel_minor in releases:
                 for match in matches:
-                    s = '%s_%s_%s_%s' % (name, major, minor, match)
+                    s = '%s_%s_%s_%s' % (name, rel_major, rel_minor, match)
                     if s != ARCH:  # already there
                         arches.append(s)
-                minor -= 1
 
     # Most specific - our Python version, ABI and arch
     for i, version_object in enumerate(versions):
