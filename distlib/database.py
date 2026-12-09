@@ -512,8 +512,8 @@ class BaseInstalledDistribution(Distribution):
             hasher = hashlib.md5
             prefix = ''
         else:
+            prefix = '%s=' % hasher
             hasher = getattr(hashlib, hasher)
-            prefix = '%s=' % self.hasher
         digest = hasher(data).digest()
         digest = base64.urlsafe_b64encode(digest).rstrip(b'=').decode('ascii')
         return '%s%s' % (prefix, digest)
