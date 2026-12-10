@@ -20,11 +20,12 @@ Released: Not yet.
 
     - Report each dependent distribution once in ``get_dependent_dists()``, so
       that a distribution reached along more than one path is no longer listed
-      twice.
+      twice. Thanks to QianEric for the patch.
 
     - Prefix the digest returned by ``get_hash()`` with the hasher that produced
       it, so that ``check_installed_files()`` no longer reports every file as
       modified when a ``RECORD`` entry names a hash other than the default.
+      Thanks to QianEric for the patch.
 
 - manifest
 
@@ -39,6 +40,7 @@ Released: Not yet.
     - Raise ``SyntaxError`` for a marker that is a variable or a string alone, such as
       ``python_version`` in ``foo ; python_version``. It was accepted, and
       ``interpret()`` returned the value of the variable, so the requirement always applied.
+      Thanks to Chandan Kumar for the patch.
 
     - Accept a wildcard in ``==`` and ``!=`` comparisons of ``python_version``,
       ``python_full_version`` and ``implementation_version`` markers, as in
@@ -53,9 +55,11 @@ Released: Not yet.
     - Convert the ``Keywords`` header of legacy metadata to ``keywords`` when
       the metadata is exposed as the JSON mapping, so that
       ``Metadata.dictionary`` and ``Metadata.write()`` no longer drop it.
+      Thanks to QianEric for the patch.
 
     - Read an empty ``Keywords`` or ``Platform`` value of legacy metadata as an
-      empty list, not as a list holding one empty string.
+      empty list, not as a list holding one empty string. Thanks to Chandan Kumar for
+      the patch.
 
 - resources
 
@@ -109,6 +113,9 @@ Released: Not yet.
 
     - Keep the case of entrypoint names in ``read_exports()`` and ``write_exports()``.
       Thanks to Chandan Kumar for the patch.
+
+    - Match the release of a version, not its text, in prefix and compatible-release
+      comparisons. Thanks to Chandan Kumar for the patch.
 
 - wheel
 
