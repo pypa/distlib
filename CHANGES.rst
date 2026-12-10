@@ -1,10 +1,16 @@
 Change log for ``distlib``
 --------------------------
 
-0.4.5 (future)
+0.4.6 (future)
 ~~~~~~~~~~~~~~
 
 Released: Not yet.
+
+
+0.4.5
+~~~~~
+
+Released: 2026-12-10
 
 - compat
 
