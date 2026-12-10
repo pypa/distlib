@@ -54,6 +54,9 @@ Released: Not yet.
       the metadata is exposed as the JSON mapping, so that
       ``Metadata.dictionary`` and ``Metadata.write()`` no longer drop it.
 
+    - Read an empty ``Keywords`` or ``Platform`` value of legacy metadata as an
+      empty list, not as a list holding one empty string.
+
 - resources
 
     - Fix resource lookup for explicit empty ZIP directories. Thanks to
