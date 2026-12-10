@@ -442,7 +442,7 @@ class LegacyMetadata(object):
 
         if ((name in _ELEMENTSFIELD or name == 'Platform') and not isinstance(value, (list, tuple))):
             if isinstance(value, string_types):
-                value = [v.strip() for v in value.split(',')]
+                value = [v.strip() for v in value.split(',') if v.strip()]
             else:
                 value = []
         elif (name in _LISTFIELDS and not isinstance(value, (list, tuple))):

@@ -155,9 +155,6 @@ class LegacyMetadataTestCase(LoggingCatcher, TempdirManager, DistlibTestCase):
         finally:
             fp.close()
 
-        # XXX when keywords are not defined, metadata will have
-        # 'Keywords': [] but metadata2 will have 'Keywords': ['']
-        # because of a value.split(',') in LegacyMetadata.get
         self.assertEqual(metadata.items(), metadata2.items())
 
         # ASCII also works, it's a subset of UTF-8
@@ -354,6 +351,21 @@ class LegacyMetadataTestCase(LoggingCatcher, TempdirManager, DistlibTestCase):
         metadata = LegacyMetadata()
         metadata.read_file(out)
         self.assertEqual(wanted, metadata['Description'])
+
+    def test_empty_keywords_and_platform(self):
+        for field in ('Keywords', 'Platform'):
+            metadata = LegacyMetadata()
+            metadata[field] = ''
+            self.assertEqual(metadata[field], [])
+            metadata[field] = 'one, ,two,'
+            self.assertEqual(metadata[field], ['one', 'two'])
+
+        # an empty Keywords header is what is written when there are none
+        out = StringIO()
+        LegacyMetadata(mapping={'name': 'example', 'version': '1.0'}).write_file(out)
+        again = LegacyMetadata()
+        again.read_file(StringIO(out.getvalue()))
+        self.assertEqual(again['Keywords'], [])
 
     def test_description_folding(self):
         # make sure the indentation is preserved
