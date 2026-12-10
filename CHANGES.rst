@@ -85,6 +85,10 @@ Released: Not yet.
     - Keep multi-digit Python versions in ``split_filename()``. Thanks to
       Syed Ahnaf Raza for the patch.
 
+    - Expand the wildcards in the directories before ``**`` in ``iglob()``, so
+      that a pattern such as ``src/*/**`` matches the files below ``src/pkg``
+      instead of nothing. Thanks to Chandan Kumar for the patch.
+
 - version
 
     - Return no exact version for wildcard prefix constraints.
