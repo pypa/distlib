@@ -359,7 +359,7 @@ class LegacyMetadata(object):
                 # we can have multiple lines
                 values = msg.get_all(field)
                 if field in _LISTTUPLEFIELDS and values is not None:
-                    values = [tuple(value.split(',')) for value in values]
+                    values = [tuple(value.split(',', 1)) for value in values]
                 self.set(field, values)
             else:
                 # single line

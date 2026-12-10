@@ -385,6 +385,22 @@ class LegacyMetadataTestCase(LoggingCatcher, TempdirManager, DistlibTestCase):
         folded_desc = desc.replace('\n', '\n' + (8 * ' '))
         self.assertIn(folded_desc, out.getvalue())
 
+    def test_project_url_with_a_comma_in_the_url(self):
+        # only the first comma separates the label from the URL
+        content = ('Metadata-Version: 2.1\nName: example\nVersion: 1.0\n'
+                   'Project-URL: Docs, https://example.com/?a=1,2\nProject-URL: Source,https://example.com/src\n\n')
+        metadata = LegacyMetadata()
+        metadata.read_file(StringIO(content))
+        self.assertEqual(metadata['Project-URL'], [('Docs', ' https://example.com/?a=1,2'),
+                                                   ('Source', 'https://example.com/src')])
+
+        out = StringIO()
+        metadata.write_file(out)
+        self.assertIn('Project-URL: Docs, https://example.com/?a=1,2\n', out.getvalue())
+
+        urls = Metadata(fileobj=StringIO(content)).urls[0]
+        self.assertEqual(urls, {'Docs': 'https://example.com/?a=1,2', 'Source': 'https://example.com/src'})
+
     def test_project_url(self):
         metadata = LegacyMetadata()
         metadata['Project-URL'] = [('one', 'http://ok')]
