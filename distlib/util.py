@@ -1487,6 +1487,7 @@ class Progress(object):
 RICH_GLOB = re.compile(r'\{([^}]*)\}')
 _CHECK_RECURSIVE_GLOB = re.compile(r'[^/\\,{]\*\*|\*\*[^/\\,}]')
 _CHECK_MISMATCH_SET = re.compile(r'^[^{]*\}|\{[^}]*$')
+_GLOB_MAGIC = re.compile(r'[*?[]')
 
 
 def iglob(path_glob):
@@ -1522,10 +1523,12 @@ def _iglob(path_glob):
                 # we support both
                 radical = radical.lstrip('/')
                 radical = radical.lstrip('\\')
-            for path, dir, files in os.walk(prefix):
-                path = os.path.normpath(path)
-                for fn in _iglob(os.path.join(path, radical)):
-                    yield fn
+            # the directories before ** may have wildcards, as in src/*/**
+            for base in std_iglob(prefix) if _GLOB_MAGIC.search(prefix) else (prefix, ):
+                for path, dir, files in os.walk(base):
+                    path = os.path.normpath(path)
+                    for fn in _iglob(os.path.join(path, radical)):
+                        yield fn
 
 
 if ssl:

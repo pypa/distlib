@@ -1050,6 +1050,29 @@ class GlobTestCase(GlobTestCaseBase):
         }
         self.assertGlobMatch(glob, spec)
 
+    def test_recursive_glob_after_wildcard(self):
+        for glob in (os.path.join('b?bar', '**', 'tip', '*.t?l'), os.path.join('{babar,zozo}', '**', 'tip', '*.t?l'),
+                     os.path.join('[b]abar', '**', 'tip', '*.t?l')):
+            spec = {
+                'babar/zaza/zuzu/tip/coucou.tpl': True,
+                'babar/tip/coucou.tpl': True,
+                'babar/z/tip/coucou.bin': False,
+                'zozo/tip/babar.tpl': glob.startswith('{'),
+                'Donotwant': False
+            }
+            self.assertGlobMatch(glob, spec)
+
+        glob = os.path.join('*', '**')
+        spec = {
+            'babar/zaza/': True,
+            'babar/zaza/zuzu/': True,
+            'babar/zaza/zuzu/toto.xml': True,
+            'babar/bubu.tpl': True,
+            'zozo/tip/': True,
+            'zozo/tip/babar.tpl': True
+        }
+        self.assertGlobMatch(glob, spec)
+
     def test_glob_set_tail(self):
         glob = os.path.join('bin', '*.{bin,sh,exe}')
         spec = {
