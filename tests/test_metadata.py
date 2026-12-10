@@ -385,6 +385,22 @@ class LegacyMetadataTestCase(LoggingCatcher, TempdirManager, DistlibTestCase):
         folded_desc = desc.replace('\n', '\n' + (8 * ' '))
         self.assertIn(folded_desc, out.getvalue())
 
+    def test_dynamic_is_repeatable(self):
+        # PEP 643: Dynamic is repeated, once for each field that is dynamic
+        content = 'Metadata-Version: 2.2\nName: example\nVersion: 1.0\nDynamic: Author\nDynamic: Classifier\n\n'
+        metadata = LegacyMetadata()
+        metadata.read_file(StringIO(content))
+        self.assertEqual(metadata['Dynamic'], ['Author', 'Classifier'])
+
+        out = StringIO()
+        metadata.write_file(out)
+        self.assertIn('Dynamic: Author\nDynamic: Classifier\n', out.getvalue())
+        again = LegacyMetadata()
+        again.read_file(StringIO(out.getvalue()))
+        self.assertEqual(again['Dynamic'], ['Author', 'Classifier'])
+
+        self.assertEqual(LegacyMetadata(mapping={'name': 'example', 'version': '1.0'})['Dynamic'], [])
+
     def test_project_url(self):
         metadata = LegacyMetadata()
         metadata['Project-URL'] = [('one', 'http://ok')]
