@@ -192,6 +192,23 @@ class WheelTestCase(DistlibTestCase):
                 if parts >= (2, 5):
                     self.assertTrue(filter(lambda o: o[-1] == 'manylinux1_%s' % arch, tags))
 
+    @unittest.skipUnless(sys.platform == 'darwin', 'macOS only')
+    def test_compatible_tags_earlier_macos(self):
+        m = re.match(r'macosx_(\d+)_\d+_(\w+)$', ARCH)
+        if not m or int(m.group(1)) < 11:
+            self.skipTest('needs macOS 11 or later')
+        major, arch = int(m.group(1)), m.group(2)
+        arches = set(t[2] for t in COMPATIBLE_TAGS)
+        for earlier in range(major - 1, 10, -1):
+            self.assertIn('macosx_%d_0_%s' % (earlier, arch), arches)
+        if arch == 'arm64':
+            self.assertNotIn('macosx_10_9_arm64', arches)
+        else:
+            self.assertIn('macosx_10_16_%s' % arch, arches)
+            self.assertIn('macosx_10_9_%s' % arch, arches)
+        name = 'dummy-0.1-%s-none-macosx_11_0_%s.whl' % (IMPVER, arch)
+        self.assertTrue(is_compatible(name))
+
     def test_is_compatible(self):
         fn = os.path.join(HERE, 'dummy-0.1-py27-none-any.whl')
         if PYVER in ('py27', 'py30', 'py31'):

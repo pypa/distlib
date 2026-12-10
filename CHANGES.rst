@@ -111,6 +111,10 @@ Released: Not yet.
 
     - Fix path escape in Wheel.update(). Thanks to vdb for the report.
 
+    - Include the earlier macOS releases in the compatible tags, so that wheels built for
+      an older release, such as ``macosx_11_0_arm64`` or ``macosx_10_9_x86_64``, are
+      compatible with a later one. Thanks to Chandan Kumar for the patch.
+
 
 0.4.4
 ~~~~~
