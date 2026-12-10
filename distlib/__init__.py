@@ -6,7 +6,7 @@
 #
 import logging
 
-__version__ = '0.4.5.dev0'
+__version__ = '0.4.5'
 
 
 class DistlibException(Exception):
