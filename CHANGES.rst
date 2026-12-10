@@ -6,6 +6,14 @@ Change log for ``distlib``
 
 Released: Not yet.
 
+- docs
+
+    - Use the real parameter names in the API reference, for ``ScriptMaker``,
+      ``enquote_executable()``, ``DirectoryLocator``, ``DependencyFinder.find()``,
+      ``PackageIndex.search()``, ``PackageIndex.upload_file()`` and ``Wheel``, and
+      remove parameters that no longer exist from ``read_exports()``,
+      ``write_exports()`` and ``PackageIndex``.
+
 
 0.4.5
 ~~~~~
