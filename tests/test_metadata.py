@@ -373,6 +373,21 @@ class LegacyMetadataTestCase(LoggingCatcher, TempdirManager, DistlibTestCase):
         folded_desc = desc.replace('\n', '\n' + (8 * ' '))
         self.assertIn(folded_desc, out.getvalue())
 
+    def test_description_starting_with_a_newline(self):
+        # the description of a 2.x file often starts with a blank line
+        metadata = LegacyMetadata()
+        metadata['Name'] = 'example'
+        metadata['Version'] = '1.0'
+        metadata['Requires-Python'] = '>=3.8'
+        metadata['Description'] = '\nExample\n=======\n\nText.\n'
+        out = StringIO()
+        metadata.write_file(out)
+        self.assertEqual(metadata.metadata_version, '1.2')
+
+        again = LegacyMetadata()
+        again.read_file(StringIO(out.getvalue()))
+        self.assertEqual(again['Description'], 'Example\n=======\n\nText.\n')
+
     def test_project_url(self):
         metadata = LegacyMetadata()
         metadata['Project-URL'] = [('one', 'http://ok')]

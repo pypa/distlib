@@ -54,6 +54,10 @@ Released: Not yet.
       the metadata is exposed as the JSON mapping, so that
       ``Metadata.dictionary`` and ``Metadata.write()`` no longer drop it.
 
+    - Don't write the blank lines at the start of a description in legacy
+      metadata with a line prefix, so that the description no longer reads
+      back starting with ``|``.
+
 - resources
 
     - Fix resource lookup for explicit empty ZIP directories. Thanks to
