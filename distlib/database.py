@@ -933,12 +933,16 @@ class EggInfoDistribution(BaseInstalledDistribution):
                 zipf = zipimport.zipimporter(path)
                 fileobj = StringIO(zipf.get_data('EGG-INFO/PKG-INFO').decode('utf8'))
                 metadata = Metadata(fileobj=fileobj, scheme='legacy')
+                # either file may be missing without the other being ignored
                 try:
                     data = zipf.get_data('EGG-INFO/requires.txt')
-                    tl_data = zipf.get_data('EGG-INFO/top_level.txt').decode('utf-8')
                     requires = parse_requires_data(data.decode('utf-8'))
                 except IOError:
                     requires = None
+                try:
+                    tl_data = zipf.get_data('EGG-INFO/top_level.txt').decode('utf-8')
+                except IOError:
+                    pass
         elif path.endswith('.egg-info'):
             if os.path.isdir(path):
                 req_path = os.path.join(path, 'requires.txt')

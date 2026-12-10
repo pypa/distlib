@@ -33,6 +33,10 @@ Released: 2026-12-10
       modified when a ``RECORD`` entry names a hash other than the default.
       Thanks to QianEric for the patch.
 
+    - Read ``requires.txt`` of a zipped ``.egg`` that has no ``top_level.txt``,
+      instead of dropping the requirements, and ``top_level.txt`` of one that
+      has no ``requires.txt``. Thanks to Chandan Kumar for the patch.
+
 - manifest
 
     - Preserve regular-file symlinks in manifest discovery. Thanks to
