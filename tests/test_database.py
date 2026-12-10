@@ -15,6 +15,7 @@ import re
 import shutil
 import sys
 import tempfile
+import zipfile
 
 from compat import unittest
 
@@ -649,6 +650,21 @@ class TestDatabase(LoggingCatcher, FakeDistsMixin, DistlibTestCase):
             f.write('widget\nwidget_sub\n')
         dist = EggInfoDistribution(egginfo)
         self.assertEqual(dist.modules, ['widget', 'widget_sub'])
+
+    def test_zipped_egg_with_one_of_requires_and_top_level(self):
+        pkg_info = 'Metadata-Version: 1.1\nName: widget\nVersion: 1.2.3\n\n'
+        expected = {
+            'EGG-INFO/requires.txt': ('bar>=1\n', ['bar (>=1)'], []),
+            'EGG-INFO/top_level.txt': ('widget\n', [], ['widget']),
+        }
+        for name, (content, requires, modules) in expected.items():
+            egg = os.path.join(self.fake_dists_path, 'widget-%s.egg' % len(requires))
+            with zipfile.ZipFile(egg, 'w') as zf:
+                zf.writestr('EGG-INFO/PKG-INFO', pkg_info)
+                zf.writestr(name, content)
+            dist = EggInfoDistribution(egg)
+            self.assertEqual(dist.metadata.run_requires, requires)
+            self.assertEqual(dist.modules, modules)
 
 
 class DataFilesTestCase(GlobTestCaseBase):
