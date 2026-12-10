@@ -79,6 +79,10 @@ Released: 2026-12-10
       empty list, not as a list holding one empty string. Thanks to Chandan Kumar for
       the patch.
 
+    - Don't write the blank lines at the start of a description in legacy
+      metadata with a line prefix, so that the description no longer reads
+      back starting with ``|``.
+
 - resources
 
     - Fix resource lookup for explicit empty ZIP directories. Thanks to
