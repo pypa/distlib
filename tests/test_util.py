@@ -831,6 +831,18 @@ class FileOpsTestCase(DistlibTestCase):
         self.assertFalse(os.path.lexists(path))
         self.assertTrue(os.path.isfile(marker))
 
+    @unittest.skipIf(os.name != 'posix', 'Test requires symbolic links')
+    def test_write_binary_file_dangling_symlink(self):
+        path = os.path.join(self.workdir, 'link')
+        target = os.path.join(self.workdir, 'missing')
+        os.symlink(target, path)
+        self.fileop.write_binary_file(path, b'data')
+        self.assertFalse(os.path.islink(path))
+        self.assertTrue(os.path.isfile(path))
+        with open(path, 'rb') as f:
+            self.assertEqual(f.read(), b'data')
+        self.assertFalse(os.path.lexists(target))
+
     def test_is_writable(self):
         sd = 'subdir'
         ssd = 'subsubdir'

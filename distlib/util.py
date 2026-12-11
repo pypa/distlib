@@ -562,7 +562,7 @@ class FileOperator(object):
     def write_binary_file(self, path, data):
         self.ensure_dir(os.path.dirname(path))
         if not self.dry_run:
-            if os.path.exists(path):
+            if os.path.lexists(path):
                 os.remove(path)
             with open(path, 'wb') as f:
                 f.write(data)
