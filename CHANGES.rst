@@ -22,7 +22,7 @@ Released: Not yet.
 
     - Read the credentials of the ``index-servers`` entry whose repository
       matches the index URL in ``PyPIRCFile.read()``, instead of those of the
-      last entry in the list.
+      last entry in the list. Thanks to QianEric for the patch.
 
 
 0.4.5
