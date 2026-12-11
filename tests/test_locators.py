@@ -188,6 +188,22 @@ class LocatorTestCase(DistlibTestCase):
         finally:
             sys.path.pop(0)
 
+    def test_aggregation_with_constraint(self):
+        d = os.path.join(HERE, 'fake_archives')
+        locator = AggregatingLocator(DirectoryLocator(d))
+        dist = locator.locate('coverage (>= 3.4)')
+        self.assertIsNotNone(dist)
+        self.assertEqual(dist.version, '3.5.2')
+
+    def test_aggregation_falls_through_locator(self):
+        # See issue #18: a locator which has nothing for the project must not
+        # stop the search in the locators after it.
+        d = os.path.join(HERE, 'fake_archives')
+        locator = AggregatingLocator(DirectoryLocator(os.path.join(d, 'subdir')), DirectoryLocator(d))
+        dist = locator.locate('coverage (>= 3.4)')
+        self.assertIsNotNone(dist)
+        self.assertEqual(dist.version, '3.5.2')
+
     @unittest.skipIf('SKIP_ONLINE' in os.environ, 'Skipping online test')
     @unittest.skipUnless(ssl, 'SSL required for this test.')
     def test_aggregation(self):
