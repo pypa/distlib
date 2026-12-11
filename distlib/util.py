@@ -1926,8 +1926,10 @@ class PyPIRCFile(object):
                         # HTTPS) URL
                         if (server == 'pypi' and repository in (self.DEFAULT_REPOSITORY, 'pypi')):
                             result['repository'] = self.DEFAULT_REPOSITORY
-                        elif (result['server'] != repository and result['repository'] != repository):
-                            result = {}
+                            return result
+                        if (result['server'] == repository or result['repository'] == repository):
+                            return result
+                        result = {}
             elif 'server-login' in sections:
                 # old format
                 server = 'server-login'

@@ -20,6 +20,10 @@ Released: Not yet.
       ``FileOperator.write_binary_file()``, instead of following it and
       writing the data to the link's target. Thanks to QianEric for the patch.
 
+    - Read the credentials of the ``index-servers`` entry whose repository
+      matches the index URL in ``PyPIRCFile.read()``, instead of those of the
+      last entry in the list. Thanks to QianEric for the patch.
+
 - wheel
 
     - Check only the directory segments of a ``Wheel.update()`` entry for
