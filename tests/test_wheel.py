@@ -664,6 +664,21 @@ class WheelTestCase(DistlibTestCase):
         self.assertEqual(md.run_requires, ['numpy'])
         self.assertEqual(md.version, '0.1+123')
 
+    def test_update_dots_in_entry_name(self):
+        # See issue 115: verify() allows an entry whose filename contains
+        # '..', e.g. __main__..py, so update() has to allow it as well.
+        workdir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, workdir)
+        fn = 'valid_wheel-0.0.1-py3-none-any.whl'
+        dfn = os.path.join(workdir, fn)
+        shutil.copyfile(os.path.join(HERE, fn), dfn)
+        w = Wheel(dfn)
+        self.assertFalse(w.update(self.wheel_modifier_nop))
+        self.assertTrue(w.update(lambda path_map: True))
+        w = Wheel(dfn)
+        w.verify()
+        self.assertEqual(w.metadata.version, '0.0.1+1')
+
     def test_info(self):
         fn = os.path.join(HERE, 'dummy-0.1-py27-none-any.whl')
         w = Wheel(fn)

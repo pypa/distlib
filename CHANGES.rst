@@ -24,6 +24,12 @@ Released: Not yet.
       matches the index URL in ``PyPIRCFile.read()``, instead of those of the
       last entry in the list. Thanks to QianEric for the patch.
 
+- wheel
+
+    - Check only the directory segments of a ``Wheel.update()`` entry for
+      ``..``, so that an entry such as ``__main__..py`` is accepted there as
+      it already is in ``Wheel.verify()``. Thanks to QianEric for the patch.
+
 
 0.4.5
 ~~~~~
