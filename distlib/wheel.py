@@ -963,7 +963,9 @@ class Wheel(object):
                         u_arcname = arcname.decode('utf-8')
                     if u_arcname == record_name:
                         continue
-                    if '..' in u_arcname or os.path.isabs(u_arcname):
+                    # See issue #115: '..' in a filename is allowed, so
+                    # only look at the directory portions of the entry.
+                    if '..' in u_arcname.split('/') or os.path.isabs(u_arcname):
                         raise DistlibException('invalid entry in '
                                                'wheel: %r' % u_arcname)
                     # Could use the line below to prevent path escape, but this happens silently
