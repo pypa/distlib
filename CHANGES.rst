@@ -12,7 +12,7 @@ Released: Not yet.
       ``enquote_executable()``, ``DirectoryLocator``, ``DependencyFinder.find()``,
       ``PackageIndex.search()``, ``PackageIndex.upload_file()`` and ``Wheel``, and
       remove parameters that no longer exist from ``read_exports()``,
-      ``write_exports()`` and ``PackageIndex``.
+      ``write_exports()`` and ``PackageIndex``. Thanks to Thejesh for the patch.
 
 - util
 
