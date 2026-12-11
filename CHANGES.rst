@@ -24,7 +24,7 @@ Released: Not yet.
 
     - Check only the directory segments of a ``Wheel.update()`` entry for
       ``..``, so that an entry such as ``__main__..py`` is accepted there as
-      it already is in ``Wheel.verify()``.
+      it already is in ``Wheel.verify()``. Thanks to QianEric for the patch.
 
 
 0.4.5
