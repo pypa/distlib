@@ -79,6 +79,10 @@ Released: 2026-12-10
       empty list, not as a list holding one empty string. Thanks to Chandan Kumar for
       the patch.
 
+    - Keep the whole URL of a ``Project-URL`` header of legacy metadata when it
+      contains a comma, instead of dropping what follows the comma.
+      Thanks to Chandan Kumar for the patch.
+
     - Read and write every ``Dynamic`` header of legacy metadata, as a list, as
       PEP 643 allows it to be repeated, instead of keeping only the first one.
       Thanks to Chandan Kumar for the patch.
