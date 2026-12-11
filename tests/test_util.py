@@ -29,7 +29,7 @@ from distlib.compat import cache_from_source
 from distlib.util import (get_export_entry, ExportEntry, resolve, get_cache_base, path_to_cache_dir, zip_dir,
                           parse_credentials, ensure_slash, split_filename, EventMixin, Sequencer, unarchive, Progress,
                           iglob, RICH_GLOB, parse_requirement, get_extras, Configurator, read_exports, write_exports,
-                          FileOperator, is_string_sequence, get_package_data, convert_path)
+                          FileOperator, is_string_sequence, get_package_data, convert_path, PyPIRCFile)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 IN_GITHUB_WORKFLOW = in_github_workflow()
@@ -689,6 +689,48 @@ class UtilTestCase(DistlibTestCase):
         self.assertEqual(custom.p3.p1, 'c')
         self.assertEqual(cfg['d'], {'foo': 'bar', 'bar': 'baz'})
         self.assertEqual(cfg['e'], {'foo': 'bar', 'bar': 'baz'})
+
+    def test_pypirc(self):
+        # The example from docs/tutorial.rst: two index-servers, each with its
+        # own credentials; a server is identified by its repository URL.
+        content = textwrap.dedent("""\
+            [distutils]
+            index-servers =
+                pypi
+                test
+
+            [pypi]
+            username: me
+            password: my_strong_password
+
+            [test]
+            repository: http://localhost:8080/
+            username: test
+            password: secret
+            """)
+        fd, fn = tempfile.mkstemp()
+        os.close(fd)
+        self.addCleanup(os.remove, fn)
+        pypi = {
+            'server': 'pypi',
+            'username': 'me',
+            'password': 'my_strong_password',
+            'repository': PyPIRCFile.DEFAULT_REPOSITORY,
+            'realm': 'pypi',
+        }
+        test = {
+            'server': 'test',
+            'username': 'test',
+            'password': 'secret',
+            'repository': 'http://localhost:8080/',
+            'realm': 'pypi',
+        }
+        for order in (('pypi', 'test'), ('test', 'pypi')):
+            listed = ''.join('    %s\n' % s for s in order)
+            with open(fn, 'w') as f:
+                f.write(content.replace('    pypi\n    test\n', listed, 1))
+            self.assertEqual(PyPIRCFile(fn, url=PyPIRCFile.DEFAULT_REPOSITORY).read(), pypi)
+            self.assertEqual(PyPIRCFile(fn, url=test['repository']).read(), test)
 
 
 def _speed_range(min_speed, max_speed):
