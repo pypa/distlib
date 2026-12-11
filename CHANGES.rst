@@ -18,7 +18,7 @@ Released: Not yet.
 
     - Remove a dangling symbolic link before writing to its path with
       ``FileOperator.write_binary_file()``, instead of following it and
-      writing the data to the link's target.
+      writing the data to the link's target. Thanks to QianEric for the patch.
 
 
 0.4.5
