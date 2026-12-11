@@ -6,13 +6,21 @@ Change log for ``distlib``
 
 Released: Not yet.
 
-- docs
+- database
 
-    - Use the real parameter names in the API reference, for ``ScriptMaker``,
-      ``enquote_executable()``, ``DirectoryLocator``, ``DependencyFinder.find()``,
-      ``PackageIndex.search()``, ``PackageIndex.upload_file()`` and ``Wheel``, and
-      remove parameters that no longer exist from ``read_exports()``,
-      ``write_exports()`` and ``PackageIndex``. Thanks to Thejesh for the patch.
+    - Read ``requires.txt`` of a zipped ``.egg`` that has no ``top_level.txt``,
+      instead of dropping the requirements, and ``top_level.txt`` of one that
+      has no ``requires.txt``. Thanks to Chandan Kumar for the patch.
+
+- metadata
+
+    - Read and write every ``Dynamic`` header of legacy metadata, as a list, as
+      PEP 643 allows it to be repeated, instead of keeping only the first one.
+      Thanks to Chandan Kumar for the patch.
+
+    - Keep the whole URL of a ``Project-URL`` header of legacy metadata when it
+      contains a comma, instead of dropping what follows the comma.
+      Thanks to Chandan Kumar for the patch.
 
 - util
 
@@ -30,6 +38,14 @@ Released: Not yet.
       ``..``, so that an entry such as ``__main__..py`` is accepted there as
       it already is in ``Wheel.verify()``. Thanks to QianEric for the patch.
 
+- docs
+
+    - Use the real parameter names in the API reference, for ``ScriptMaker``,
+      ``enquote_executable()``, ``DirectoryLocator``, ``DependencyFinder.find()``,
+      ``PackageIndex.search()``, ``PackageIndex.upload_file()`` and ``Wheel``, and
+      remove parameters that no longer exist from ``read_exports()``,
+      ``write_exports()`` and ``PackageIndex``. Thanks to Thejesh for the patch.
+
 
 0.4.5
 ~~~~~
@@ -46,7 +62,7 @@ Released: 2026-12-10
     - Read ``top_level.txt`` from ``.egg-info`` directories, so that
       ``EggInfoDistribution.modules`` is populated for that layout, as it
       already is for the ``.egg`` and ``.dist-info`` layouts.
-      Thanks to QianEric for the patch.
+      Thanks to Chandan Kumar for the patch.
 
     - Report each dependent distribution once in ``get_dependent_dists()``, so
       that a distribution reached along more than one path is no longer listed
@@ -56,10 +72,6 @@ Released: 2026-12-10
       it, so that ``check_installed_files()`` no longer reports every file as
       modified when a ``RECORD`` entry names a hash other than the default.
       Thanks to QianEric for the patch.
-
-    - Read ``requires.txt`` of a zipped ``.egg`` that has no ``top_level.txt``,
-      instead of dropping the requirements, and ``top_level.txt`` of one that
-      has no ``requires.txt``. Thanks to Chandan Kumar for the patch.
 
 - manifest
 
@@ -94,14 +106,6 @@ Released: 2026-12-10
     - Read an empty ``Keywords`` or ``Platform`` value of legacy metadata as an
       empty list, not as a list holding one empty string. Thanks to Chandan Kumar for
       the patch.
-
-    - Keep the whole URL of a ``Project-URL`` header of legacy metadata when it
-      contains a comma, instead of dropping what follows the comma.
-      Thanks to Chandan Kumar for the patch.
-
-    - Read and write every ``Dynamic`` header of legacy metadata, as a list, as
-      PEP 643 allows it to be repeated, instead of keeping only the first one.
-      Thanks to Chandan Kumar for the patch.
 
 - resources
 
