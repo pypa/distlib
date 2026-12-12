@@ -12,6 +12,12 @@ Released: Not yet.
       instead of dropping the requirements, and ``top_level.txt`` of one that
       has no ``requires.txt``. Thanks to Chandan Kumar for the patch.
 
+- manifest
+
+    - Explore the directory tree again in the next directive processed after
+      ``Manifest.clear()``, so that it finds the files instead of reporting that
+      none of them match.
+
 - metadata
 
     - Read and write every ``Dynamic`` header of legacy metadata, as a list, as
