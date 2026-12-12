@@ -12,6 +12,15 @@ Released: Not yet.
       instead of dropping the requirements, and ``top_level.txt`` of one that
       has no ``requires.txt``. Thanks to Chandan Kumar for the patch.
 
+- locators
+
+    - Skip the ``urls`` and ``digests`` entries of a project's result when
+      ``AggregatingLocator`` checks the versions found by one of its locators
+      against the requirement, so that ``locate()`` returns the matching
+      distribution instead of raising ``UnsupportedVersionError: Not a valid
+      version: urls``, and so that a locator with no matching version no longer
+      stops the search in the locators after it. Thanks to QianEric for the patch.
+
 - manifest
 
     - Explore the directory tree again in the next directive processed after
