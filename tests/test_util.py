@@ -820,6 +820,13 @@ def _eta_range(min_eta, max_eta, prefix='ETA '):
 
 
 class ProgressTestCase(DistlibTestCase):
+    def test_empty_progress_range_is_complete(self):
+        for value in (0, 10):
+            bar = Progress(minval=value, maxval=value).start()
+            self.assertEqual(bar.percentage, '100 %')
+            bar.stop()
+            self.assertEqual(bar.percentage, '100 %')
+
     # Of late, the speed tests keep failing on Windows
     @unittest.skipIf(IN_GITHUB_WORKFLOW, 'Test disabled on some environments due to performance')
     def test_basic(self):
