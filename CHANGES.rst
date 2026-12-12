@@ -47,6 +47,12 @@ Released: Not yet.
       matches the index URL in ``PyPIRCFile.read()``, instead of those of the
       last entry in the list. Thanks to QianEric for the patch.
 
+    - Check archive symlinks again when a later link changes their target in
+      ``unarchive()``. Thanks to Marco Heite for the patch.
+
+    - Check the certificate against the tunnel host when HTTPSConnection goes
+      through a proxy. Thanks to Marco Heite for the patch.
+
 - wheel
 
     - Check only the directory segments of a ``Wheel.update()`` entry for
