@@ -21,6 +21,12 @@ Released: Not yet.
       version: urls``, and so that a locator with no matching version no longer
       stops the search in the locators after it. Thanks to QianEric for the patch.
 
+- manifest
+
+    - Explore the directory tree again in the next directive processed after
+      ``Manifest.clear()``, so that it finds the files instead of reporting that
+      none of them match. Thanks to QianEric for the patch.
+
 - metadata
 
     - Read and write every ``Dynamic`` header of legacy metadata, as a list, as
