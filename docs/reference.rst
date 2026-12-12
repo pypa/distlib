@@ -743,6 +743,34 @@ Classes
 
    The base class for locators. Implements logic common to multiple locators.
 
+   .. attribute:: wheel_tags
+
+      The sequence of ``(interpreter, abi, platform)`` tuples used to filter
+      wheel candidates. The default, ``None``, uses distlib's compatibility tags
+      for the running interpreter. Set the sequence before the first lookup,
+      since locators cache project results.
+
+      To use tags from the separately installed ``packaging`` library for a
+      local wheelhouse, convert its tag objects to tuples.
+
+      .. code-block:: python
+
+         from distlib.locators import DirectoryLocator
+         from packaging.tags import sys_tags
+
+         locator = DirectoryLocator("/path/to/wheelhouse")
+         locator.wheel_tags = [
+             (tag.interpreter, tag.abi, tag.platform) for tag in sys_tags()
+         ]
+         distribution = locator.locate("numpy")
+
+      For :class:`DirectoryLocator` and :class:`SimpleScrapingLocator`,
+      the tags determine compatibility. URL scores determine which
+      compatible wheel is selected for a given version.
+
+      When using an :class:`AggregatingLocator`, configure the locators
+      that collect wheel candidates before querying the aggregate.
+
    .. attribute:: matcher
 
       A :class:~distlib.version.VersionMatcher`
