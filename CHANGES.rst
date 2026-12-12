@@ -16,7 +16,7 @@ Released: Not yet.
 
     - Explore the directory tree again in the next directive processed after
       ``Manifest.clear()``, so that it finds the files instead of reporting that
-      none of them match.
+      none of them match. Thanks to QianEric for the patch.
 
 - metadata
 
