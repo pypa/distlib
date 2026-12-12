@@ -599,6 +599,82 @@ class UtilTestCase(DistlibTestCase):
         finally:
             shutil.rmtree(work)
 
+    def test_unarchive_symlink_changed_by_later_link(self):
+        # a -> x/b/../.. resolves to dest while x/b is a plain name, but the
+        # later x/b -> . makes a point at dest's parent. a/file must be
+        # rejected even without filters.
+        work = tempfile.mkdtemp()
+        try:
+            arc = os.path.join(work, 'later.tar')
+            x = tarfile.TarInfo('x')
+            x.type = tarfile.DIRTYPE
+            a = tarfile.TarInfo('a')
+            a.type = tarfile.SYMTYPE
+            a.linkname = 'x/b/../..'
+            b = tarfile.TarInfo('x/b')
+            b.type = tarfile.SYMTYPE
+            b.linkname = '.'
+            f = tarfile.TarInfo('a/distlib_poc_marker.txt')
+            f.size = 4
+            self._make_tar(arc, [(x, None), (a, None), (b, None), (f, b'PWND')])
+            dest = os.path.join(work, 'dest')
+            os.mkdir(dest)
+            self.assertRaises(ValueError, unarchive, arc, dest, check=True)
+            self.assertFalse(os.path.exists(os.path.join(work, 'distlib_poc_marker.txt')))
+            # The link alone, with no member written through it, is rejected too.
+            self._make_tar(arc, [(x, None), (a, None), (b, None)])
+            shutil.rmtree(dest)
+            os.mkdir(dest)
+            self.assertRaises(ValueError, unarchive, arc, dest, check=True)
+        finally:
+            shutil.rmtree(work)
+
+    def test_unarchive_symlink_loop(self):
+        work = tempfile.mkdtemp()
+        try:
+            arc = os.path.join(work, 'loop.tar')
+            a = tarfile.TarInfo('a')
+            a.type = tarfile.SYMTYPE
+            a.linkname = 'b'
+            b = tarfile.TarInfo('b')
+            b.type = tarfile.SYMTYPE
+            b.linkname = 'a'
+            self._make_tar(arc, [(a, None), (b, None)])
+            dest = os.path.join(work, 'dest')
+            os.mkdir(dest)
+            self.assertRaises((OSError, ValueError), unarchive, arc, dest, check=True)
+        finally:
+            shutil.rmtree(work)
+
+    def test_unarchive_symlink_retargeted_inside(self):
+        # A later link that changes an earlier one, but keeps everything
+        # inside the destination, is still accepted.
+        work = tempfile.mkdtemp()
+        try:
+            arc = os.path.join(work, 'inside.tar')
+            members = []
+            for name in ('x', 'y'):
+                d = tarfile.TarInfo(name)
+                d.type = tarfile.DIRTYPE
+                members.append((d, None))
+            a = tarfile.TarInfo('a')
+            a.type = tarfile.SYMTYPE
+            a.linkname = 'x/b'
+            b = tarfile.TarInfo('x/b')
+            b.type = tarfile.SYMTYPE
+            b.linkname = '../y'
+            f = tarfile.TarInfo('a/data.txt')
+            f.size = 4
+            members.extend([(a, None), (b, None), (f, b'DATA')])
+            self._make_tar(arc, members)
+            dest = os.path.join(work, 'dest')
+            os.mkdir(dest)
+            unarchive(arc, dest, check=True)
+            with open(os.path.join(dest, 'y', 'data.txt'), 'rb') as fp:
+                self.assertEqual(fp.read(), b'DATA')
+        finally:
+            shutil.rmtree(work)
+
     def test_string_sequence(self):
         self.assertTrue(is_string_sequence(['a']))
         self.assertTrue(is_string_sequence(['a', 'b']))

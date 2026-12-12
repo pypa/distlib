@@ -1265,21 +1265,29 @@ ARCHIVE_EXTENSIONS = ('.tar.gz', '.tar.bz2', '.tar', '.zip', '.tgz', '.tbz', '.w
 def unarchive(archive_filename, dest_dir, format=None, check=True):
 
     # Symlinks seen so far in the archive, mapping the link's resolved path
-    # to its resolved target. Earlier members don't exist on disk while we
-    # check, so later member paths are resolved through this map lexically.
+    # to its target as given in the archive. Earlier members don't exist on
+    # disk while we check, so later member paths are resolved through this
+    # map. Targets are kept unresolved and followed each time, because a link
+    # added later can change where an earlier link points: with 'a -> x/b/../..'
+    # and then 'x/b -> .', 'a' ends up pointing at the parent of dest_dir.
     links = {}
 
-    def resolve(path):
-        cur = dest_dir
+    def resolve(path, depth=0):
         if not (path == dest_dir or path.startswith(dest_dir + os.sep)):
             return os.path.realpath(path)
+        cur = dest_dir
         for part in path[len(dest_dir):].split(os.sep):
             if part in ('', '.'):
                 continue
             if part == '..':
                 cur = os.path.dirname(cur)
             else:
-                cur = links.get(os.path.join(cur, part), os.path.join(cur, part))
+                cur = os.path.join(cur, part)
+                target = links.get(cur)
+                if target is not None:
+                    if depth >= 40:
+                        raise ValueError('too many levels of symbolic links: %r' % path)
+                    cur = resolve(os.path.join(os.path.dirname(cur), target), depth + 1)
         return os.path.realpath(cur)
 
     def check_path(path, base=None):
@@ -1307,7 +1315,17 @@ def unarchive(archive_filename, dest_dir, format=None, check=True):
             return
         name = member.name.rstrip('/')
         parent = check_path(os.path.dirname(name) or '.')
-        links[os.path.join(parent, os.path.basename(name))] = check_path(member.linkname, base=parent)
+        linkname = member.linkname
+        if not isinstance(linkname, text_type):
+            linkname = linkname.decode('utf-8')
+        check_path(linkname, base=parent)
+        links[os.path.join(parent, os.path.basename(name))] = linkname
+
+    def check_links():
+        # Links added later can change where earlier ones point, so check
+        # every link again once all of them are known.
+        for path in list(links):
+            check_path(links[path], base=os.path.dirname(path))
 
     dest_dir = os.path.realpath(dest_dir)
     archive = None
@@ -1338,6 +1356,7 @@ def unarchive(archive_filename, dest_dir, format=None, check=True):
                 for member in archive.getmembers():
                     check_path(member.name)
                     check_link(member)
+                check_links()
         if format != 'zip' and sys.version_info[0] < 3:
             # See Python issue 17153. If the dest path contains Unicode,
             # tarfile extraction fails on Python 2.x if a member path name
