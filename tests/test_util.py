@@ -646,6 +646,7 @@ class UtilTestCase(DistlibTestCase):
         finally:
             shutil.rmtree(work)
 
+    @unittest.skipUnless(os.name == 'nt', 'Test is only valid for Windows')
     def test_unarchive_diagnostic(self):
         work = tempfile.mkdtemp()
         try:
