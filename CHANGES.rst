@@ -19,7 +19,7 @@ Released: Not yet.
       against the requirement, so that ``locate()`` returns the matching
       distribution instead of raising ``UnsupportedVersionError: Not a valid
       version: urls``, and so that a locator with no matching version no longer
-      stops the search in the locators after it.
+      stops the search in the locators after it. Thanks to QianEric for the patch.
 
 - metadata
 
