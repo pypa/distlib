@@ -656,6 +656,7 @@ class UtilTestCase(DistlibTestCase):
             for name in ('x', 'y'):
                 d = tarfile.TarInfo(name)
                 d.type = tarfile.DIRTYPE
+                d.mode = 0o755
                 members.append((d, None))
             a = tarfile.TarInfo('a')
             a.type = tarfile.SYMTYPE

@@ -1276,7 +1276,9 @@ def unarchive(archive_filename, dest_dir, format=None, check=True):
         if not (path == dest_dir or path.startswith(dest_dir + os.sep)):
             return os.path.realpath(path)
         cur = dest_dir
-        for part in path[len(dest_dir):].split(os.sep):
+        parts = path[len(dest_dir):].replace('/', os.sep).split(os.sep)
+
+        for part in parts:
             if part in ('', '.'):
                 continue
             if part == '..':
@@ -1288,7 +1290,14 @@ def unarchive(archive_filename, dest_dir, format=None, check=True):
                     if depth >= 40:
                         raise ValueError('too many levels of symbolic links: %r' % path)
                     cur = resolve(os.path.join(os.path.dirname(cur), target), depth + 1)
+
         return os.path.realpath(cur)
+
+    def is_within(path, directory):
+        try:
+            return (os.path.normcase(os.path.commonpath((path, directory))) == os.path.normcase(directory))
+        except ValueError:
+            return False
 
     def check_path(path, base=None):
         if not isinstance(path, text_type):
@@ -1296,7 +1305,7 @@ def unarchive(archive_filename, dest_dir, format=None, check=True):
         if base is None:
             base = dest_dir
         p = resolve(os.path.join(base, path))
-        if not (p == dest_dir or p.startswith(dest_dir + os.sep)):
+        if not is_within(p, dest_dir):
             raise ValueError('path outside destination: %r' % p)
         return p
 
