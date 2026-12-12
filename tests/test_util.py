@@ -1306,5 +1306,102 @@ class GlobTestCase(GlobTestCaseBase):
             self.assertEqual(actual, expected)
 
 
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+@unittest.skipIf(ssl is None, 'SSL not available')
+class HTTPSTunnelTestCase(DistlibTestCase):
+    """
+    Requests made through an HTTP proxy are tunnelled with CONNECT, so the
+    certificate must be checked against the target host, not the proxy.
+    """
+
+    def start_proxy(self):
+        # A CONNECT proxy which terminates TLS itself, using a certificate for
+        # its own name (localhost) whatever host the client asked for.
+        import socket
+        import threading
+
+        certfile = os.path.join(HERE, 'keycert.pem')
+        context = ssl.SSLContext(ssl.PROTOCOL_SSLv23)
+        context.load_cert_chain(certfile)
+        listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        listener.bind(('127.0.0.1', 0))
+        listener.listen(5)
+        self.addCleanup(listener.close)
+        port = listener.getsockname()[1]
+
+        def handle(conn):
+            try:
+                data = b''
+                while b'\r\n\r\n' not in data:
+                    chunk = conn.recv(4096)
+                    if not chunk:
+                        return
+                    data += chunk
+                conn.sendall(b'HTTP/1.0 200 Connection established\r\n\r\n')
+                conn = context.wrap_socket(conn, server_side=True)
+                data = b''
+                while b'\r\n\r\n' not in data:
+                    chunk = conn.recv(4096)
+                    if not chunk:
+                        return
+                    data += chunk
+                body = b'from the proxy'
+                conn.sendall(b'HTTP/1.0 200 OK\r\nContent-Length: ' + str(len(body)).encode('ascii') +
+                             b'\r\nConnection: close\r\n\r\n' + body)
+            except Exception:
+                pass
+            finally:
+                conn.close()
+
+        def serve():
+            while True:
+                try:
+                    conn, _ = listener.accept()
+                except Exception:
+                    return
+                t = threading.Thread(target=handle, args=(conn,))
+                t.daemon = True
+                t.start()
+
+        t = threading.Thread(target=serve)
+        t.daemon = True
+        t.start()
+        return port
+
+    def open_via_proxy(self, url):
+        from distlib.compat import build_opener
+        from distlib.util import HTTPSHandler
+        try:
+            from urllib.request import ProxyHandler
+        except ImportError:  # pragma: no cover
+            from urllib2 import ProxyHandler
+
+        port = self.start_proxy()
+        saved = {}
+        for k in ('no_proxy', 'NO_PROXY'):
+            if k in os.environ:
+                saved[k] = os.environ.pop(k)
+        self.addCleanup(os.environ.update, saved)
+        # The proxy's own name matches its certificate.
+        proxy = ProxyHandler({'https': 'http://localhost:%d' % port})
+        opener = build_opener(proxy, HTTPSHandler(os.path.join(HERE, 'keycert.pem')))
+        return opener.open(url, timeout=10)
+
+    def test_proxy_cannot_impersonate_target(self):
+        from distlib.compat import CertificateError, URLError
+        self.assertRaises((CertificateError, URLError, ssl.SSLError), self.open_via_proxy,
+                          'https://distlib-target.invalid/')
+
+    def test_tunnel_to_matching_host(self):
+        response = self.open_via_proxy('https://localhost/')
+        try:
+            self.assertEqual(response.read(), b'from the proxy')
+        finally:
+            response.close()
+
+
 if __name__ == '__main__':  # pragma: no cover
     unittest.main()

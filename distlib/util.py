@@ -1546,6 +1546,10 @@ if ssl:
         # noinspection PyPropertyAccess
         def connect(self):
             sock = socket.create_connection((self.host, self.port), self.timeout)
+            # When tunnelling through a proxy, self.host is the proxy: the
+            # certificate has to be checked against the host at the other end
+            # of the tunnel.
+            server_host = getattr(self, '_tunnel_host', None) or self.host
             if getattr(self, '_tunnel_host', False):
                 self.sock = sock
                 self._tunnel()
@@ -1560,13 +1564,13 @@ if ssl:
                 context.verify_mode = ssl.CERT_REQUIRED
                 context.load_verify_locations(cafile=self.ca_certs)
                 if getattr(ssl, 'HAS_SNI', False):
-                    kwargs['server_hostname'] = self.host
+                    kwargs['server_hostname'] = server_host
 
             self.sock = context.wrap_socket(sock, **kwargs)
             if self.ca_certs and self.check_domain:
                 try:
-                    match_hostname(self.sock.getpeercert(), self.host)
-                    logger.debug('Host verified: %s', self.host)
+                    match_hostname(self.sock.getpeercert(), server_host)
+                    logger.debug('Host verified: %s', server_host)
                 except CertificateError:  # pragma: no cover
                     self.sock.shutdown(socket.SHUT_RDWR)
                     self.sock.close()
