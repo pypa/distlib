@@ -175,6 +175,22 @@ class UtilTestCase(DistlibTestCase):
             self.assertRaises(ValueError, CP, '/foo')
             self.assertRaises(ValueError, CP, 'foo/')
 
+    def test_event_subscriber_can_unsubscribe_during_publication(self):
+        events = EventMixin()
+
+        def once(event):
+            events.remove(event, once)
+            return 'once'
+
+        def always(event):
+            return event
+
+        events.add('change', once)
+        events.add('change', always)
+
+        self.assertEqual(events.publish('change'), ['once', 'change'])
+        self.assertEqual(events.publish('change'), ['change'])
+
     def test_events(self):
         collected = []
 
