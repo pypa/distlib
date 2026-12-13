@@ -53,6 +53,11 @@ Released: Not yet.
     - Check the certificate against the tunnel host when HTTPSConnection goes
       through a proxy. Thanks to Marco Heite for the patch.
 
+    - Read a tarball passed to ``unarchive()`` with an explicit ``format``,
+      instead of raising ``UnboundLocalError``, as the ``tarfile`` mode was
+      only picked when the format came from the filename. Thanks to QianEric
+      for the patch.
+      
     - Allow event subscribers to unsubscribe during publication. Thanks to
       Abhi for the patch.
 

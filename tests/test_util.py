@@ -521,6 +521,32 @@ class UtilTestCase(DistlibTestCase):
             finally:
                 shutil.rmtree(work)
 
+    def test_unarchive_explicit_format(self):
+        # The tarfile mode was only picked when the format came from the
+        # filename, so an explicit format raised UnboundLocalError.
+        formats = (
+            ('good.tar.gz', 'tgz'),
+            ('good.tar.bz2', 'tbz'),
+            ('good.tar', 'tar'),
+            ('good.zip', 'zip'),
+        )
+        for fn, fmt in formats:
+            td = tempfile.mkdtemp()
+            try:
+                name = os.path.join(HERE, fn)
+                unarchive(name, td, format=fmt)
+                for member in ('file1.txt', 'subdir/subsubdir/file3.txt'):
+                    p = os.path.join(td, *member.split('/'))
+                    self.assertTrue(os.path.isfile(p), '%s: %s not extracted' % (fmt, member))
+            finally:
+                shutil.rmtree(td)
+        td = tempfile.mkdtemp()
+        try:
+            name = os.path.join(HERE, 'good.tar')
+            self.assertRaises(ValueError, unarchive, name, td, format='rar')
+        finally:
+            shutil.rmtree(td)
+
     def _make_tar(self, path, members):
         with tarfile.open(path, 'w') as tf:
             for ti, data in members:
