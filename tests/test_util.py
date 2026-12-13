@@ -900,6 +900,23 @@ def _eta_range(min_eta, max_eta, prefix='ETA '):
 
 
 class ProgressTestCase(DistlibTestCase):
+
+    def test_stop_with_unknown_maximum(self):
+        now = 0
+        self.addCleanup(setattr, time, 'time', time.time)
+        time.time = lambda: now
+        bar = Progress(maxval=None).start()
+        now = 2
+        bar.increment(100)
+        now = 5
+        bar.stop()
+        self.assertEqual(bar.cur, 100)
+        self.assertEqual(bar.ETA, 'Done: 00:00:05')
+        self.assertEqual(bar.speed, '20 B/s')
+        now = 8
+        bar.stop()
+        self.assertEqual(bar.elapsed, 5)
+
     def test_empty_progress_range_is_complete(self):
         for value in (0, 10):
             bar = Progress(minval=value, maxval=value).start()
