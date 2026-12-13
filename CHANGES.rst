@@ -27,6 +27,12 @@ Released: Not yet.
       ``Manifest.clear()``, so that it finds the files instead of reporting that
       none of them match. Thanks to QianEric for the patch.
 
+- markers
+
+    - Compare the names in ``extra`` markers in their normalized form, as PEP 685
+      requires, so that ``extra == "foo_bar"`` matches the extra ``Foo-Bar``.
+      Thanks to Romil Patel for the patch.
+
 - metadata
 
     - Read and write every ``Dynamic`` header of legacy metadata, as a list, as

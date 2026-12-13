@@ -18,7 +18,7 @@ import sys
 import platform
 
 from .compat import string_types
-from .util import in_venv, parse_marker
+from .util import in_venv, normalize_name, parse_marker
 from .version import LegacyVersion as LV
 from .version import NormalizedVersion as NV
 
@@ -112,6 +112,10 @@ class Evaluator(object):
 
             lhs = self.evaluate(elhs, context)
             rhs = self.evaluate(erhs, context)
+            if 'extra' in (elhs, erhs) and isinstance(lhs, string_types) and isinstance(rhs, string_types):
+                # Extra names are compared in their normalized form (PEP 685).
+                lhs = normalize_name(lhs)
+                rhs = normalize_name(rhs)
             if _is_literal(erhs) and _is_wildcard(elhs, op, rhs):
                 result = _match_wildcard(lhs, rhs)
                 return result if op == '==' else not result
