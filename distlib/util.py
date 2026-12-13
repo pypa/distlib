@@ -1295,7 +1295,17 @@ def unarchive(archive_filename, dest_dir, format=None, check=True):
 
     def is_within(path, directory):
         try:
-            return (os.path.normcase(os.path.commonpath((path, directory))) == os.path.normcase(directory))
+            relative = os.path.relpath(
+                os.path.normcase(os.path.abspath(path)),
+                os.path.normcase(os.path.abspath(directory))
+            )
+            return (
+                relative == os.curdir or
+                (
+                    relative != os.pardir and
+                    not relative.startswith(os.pardir + os.sep)
+                )
+            )
         except ValueError:
             return False
 
