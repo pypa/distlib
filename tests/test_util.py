@@ -683,6 +683,7 @@ class UtilTestCase(DistlibTestCase):
         finally:
             shutil.rmtree(work)
 
+    @unittest.skipIf(os.name == 'nt', 'POSIX symlink behaviour is needed')
     def test_unarchive_symlink_retargeted_inside(self):
         # A later link that changes an earlier one, but keeps everything
         # inside the destination, is still accepted.
