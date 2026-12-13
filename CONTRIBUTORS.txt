@@ -81,7 +81,6 @@ Thanks to:
 - Brian Rosner
 - Vinay Sajip
 - Damian Shaw
-- shdra06
 - Sinkleberg
 - Victor Stinner
 - Alexandre Vassalotti
