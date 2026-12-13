@@ -646,6 +646,44 @@ class UtilTestCase(DistlibTestCase):
         finally:
             shutil.rmtree(work)
 
+    # @unittest.skipUnless(os.name == 'nt', 'Test is only valid for Windows')
+    # def test_unarchive_diagnostic(self):
+        # work = tempfile.mkdtemp()
+        # try:
+            # os.mkdir(os.path.join(work, 'x'))
+            # os.mkdir(os.path.join(work, 'y'))
+
+            # # Create a symlink whose target doesn't exist yet.
+            # os.symlink(
+                # 'x/b',
+                # os.path.join(work, 'a'),
+                # target_is_directory=True
+            # )
+
+            # print('\na is symlink:', os.path.islink(os.path.join(work, 'a')))
+            # print('a is directory:', os.path.isdir(os.path.join(work, 'a')))
+
+            # # Now create its target as a directory symlink.
+            # os.symlink(
+                # '../y',
+                # os.path.join(work, 'x', 'b'),
+                # target_is_directory=True
+            # )
+
+            # print('a is directory after retarget:', os.path.isdir(
+                # os.path.join(work, 'a')
+            # ))
+
+            # with open(os.path.join(work, 'a', 'data.txt'), 'wb') as fp:
+                # fp.write(b'DATA')
+
+            # print('file exists:', os.path.exists(
+                # os.path.join(work, 'y', 'data.txt')
+            # ))
+        # finally:
+            # shutil.rmtree(work)
+
+    @unittest.skipIf(os.name == 'nt', 'POSIX symlink behaviour is needed')
     def test_unarchive_symlink_retargeted_inside(self):
         # A later link that changes an earlier one, but keeps everything
         # inside the destination, is still accepted.
