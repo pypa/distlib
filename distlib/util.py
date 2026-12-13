@@ -1104,7 +1104,7 @@ class EventMixin(object):
                        subscribers.
         """
         result = []
-        for subscriber in self.get_subscribers(event):
+        for subscriber in tuple(self.get_subscribers(event)):
             try:
                 value = subscriber(event, *args, **kwargs)
             except Exception:
