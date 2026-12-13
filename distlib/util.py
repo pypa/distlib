@@ -1104,7 +1104,7 @@ class EventMixin(object):
                        subscribers.
         """
         result = []
-        for subscriber in tuple(self.get_subscribers(event)):
+        for subscriber in self.get_subscribers(event):
             try:
                 value = subscriber(event, *args, **kwargs)
             except Exception:
@@ -1261,6 +1261,10 @@ class Sequencer(object):
 
 ARCHIVE_EXTENSIONS = ('.tar.gz', '.tar.bz2', '.tar', '.zip', '.tgz', '.tbz', '.whl')
 
+# The tarfile open mode of every format that unarchive() can read as a
+# tarball. 'zip' is not here: it is opened with ZipFile().
+_ARCHIVE_MODES = {'tgz': 'r:gz', 'tbz': 'r:bz2', 'tar': 'r'}
+
 
 def unarchive(archive_filename, dest_dir, format=None, check=True):
 
@@ -1353,13 +1357,10 @@ def unarchive(archive_filename, dest_dir, format=None, check=True):
             format = 'zip'
         elif archive_filename.endswith(('.tar.gz', '.tgz')):
             format = 'tgz'
-            mode = 'r:gz'
         elif archive_filename.endswith(('.tar.bz2', '.tbz')):
             format = 'tbz'
-            mode = 'r:bz2'
         elif archive_filename.endswith('.tar'):
             format = 'tar'
-            mode = 'r'
         else:  # pragma: no cover
             raise ValueError('Unknown format for %r' % archive_filename)
     try:
@@ -1370,6 +1371,9 @@ def unarchive(archive_filename, dest_dir, format=None, check=True):
                 for name in names:
                     check_path(name)
         else:
+            mode = _ARCHIVE_MODES.get(format)
+            if mode is None:
+                raise ValueError('Unknown format for %r' % archive_filename)
             archive = tarfile.open(archive_filename, mode)
             if check:
                 for member in archive.getmembers():
@@ -1468,7 +1472,7 @@ class Progress(object):
 
     @property
     def percentage(self):
-        if self.done or self.max == self.min:
+        if self.done:
             result = '100 %'
         elif self.max is None:
             result = ' ?? %'

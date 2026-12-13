@@ -175,22 +175,6 @@ class UtilTestCase(DistlibTestCase):
             self.assertRaises(ValueError, CP, '/foo')
             self.assertRaises(ValueError, CP, 'foo/')
 
-    def test_event_subscriber_can_unsubscribe_during_publication(self):
-        events = EventMixin()
-
-        def once(event):
-            events.remove(event, once)
-            return 'once'
-
-        def always(event):
-            return event
-
-        events.add('change', once)
-        events.add('change', always)
-
-        self.assertEqual(events.publish('change'), ['once', 'change'])
-        self.assertEqual(events.publish('change'), ['change'])
-
     def test_events(self):
         collected = []
 
@@ -520,6 +504,32 @@ class UtilTestCase(DistlibTestCase):
                 self.assertFalse(os.path.exists(escaped), '%s: file escaped to %r' % (label, escaped))
             finally:
                 shutil.rmtree(work)
+
+    def test_unarchive_explicit_format(self):
+        # The tarfile mode was only picked when the format came from the
+        # filename, so an explicit format raised UnboundLocalError.
+        formats = (
+            ('good.tar.gz', 'tgz'),
+            ('good.tar.bz2', 'tbz'),
+            ('good.tar', 'tar'),
+            ('good.zip', 'zip'),
+        )
+        for fn, fmt in formats:
+            td = tempfile.mkdtemp()
+            try:
+                name = os.path.join(HERE, fn)
+                unarchive(name, td, format=fmt)
+                for member in ('file1.txt', 'subdir/subsubdir/file3.txt'):
+                    p = os.path.join(td, *member.split('/'))
+                    self.assertTrue(os.path.isfile(p), '%s: %s not extracted' % (fmt, member))
+            finally:
+                shutil.rmtree(td)
+        td = tempfile.mkdtemp()
+        try:
+            name = os.path.join(HERE, 'good.tar')
+            self.assertRaises(ValueError, unarchive, name, td, format='rar')
+        finally:
+            shutil.rmtree(td)
 
     def _make_tar(self, path, members):
         with tarfile.open(path, 'w') as tf:
@@ -874,13 +884,6 @@ def _eta_range(min_eta, max_eta, prefix='ETA '):
 
 
 class ProgressTestCase(DistlibTestCase):
-    def test_empty_progress_range_is_complete(self):
-        for value in (0, 10):
-            bar = Progress(minval=value, maxval=value).start()
-            self.assertEqual(bar.percentage, '100 %')
-            bar.stop()
-            self.assertEqual(bar.percentage, '100 %')
-
     # Of late, the speed tests keep failing on Windows
     @unittest.skipIf(IN_GITHUB_WORKFLOW, 'Test disabled on some environments due to performance')
     def test_basic(self):

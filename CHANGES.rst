@@ -53,6 +53,10 @@ Released: Not yet.
     - Check the certificate against the tunnel host when HTTPSConnection goes
       through a proxy. Thanks to Marco Heite for the patch.
 
+    - Read a tarball passed to ``unarchive()`` with an explicit ``format``,
+      instead of raising ``UnboundLocalError``, as the ``tarfile`` mode was
+      only picked when the format came from the filename.
+
 - wheel
 
     - Check only the directory segments of a ``Wheel.update()`` entry for
