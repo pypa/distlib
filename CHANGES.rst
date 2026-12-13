@@ -55,7 +55,14 @@ Released: Not yet.
 
     - Read a tarball passed to ``unarchive()`` with an explicit ``format``,
       instead of raising ``UnboundLocalError``, as the ``tarfile`` mode was
-      only picked when the format came from the filename.
+      only picked when the format came from the filename. Thanks to QianEric
+      for the patch.
+      
+    - Allow event subscribers to unsubscribe during publication. Thanks to
+      Abhi for the patch.
+
+    - Handle progress correctly when the range is empty. Thanks to Abhi for the
+      patch.
 
 - wheel
 
