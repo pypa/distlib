@@ -931,13 +931,20 @@ class Wheel(object):
             updated = None
             try:
                 NormalizedVersion(version)
-                i = version.find('-')
+                version = version.strip()
+                i = version.find('+')
                 if i < 0:
                     updated = '%s+1' % version
                 else:
-                    parts = [int(s) for s in version[i + 1:].split('.')]
-                    parts[-1] += 1
-                    updated = '%s+%s' % (version[:i], '.'.join(str(i) for i in parts))
+                    parts = version[i + 1:].split('.')
+                    if parts[-1].isdigit():
+                        try:
+                            parts[-1] = str(int(parts[-1]) + 1)
+                        except ValueError:
+                            parts.append('1')
+                    else:
+                        parts.append('1')
+                    updated = '%s+%s' % (version[:i], '.'.join(parts))
             except UnsupportedVersionError:
                 logger.debug('Cannot update non-compliant (PEP-440) '
                              'version %r', version)
