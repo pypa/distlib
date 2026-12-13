@@ -12,6 +12,9 @@ Released: Not yet.
       instead of dropping the requirements, and ``top_level.txt`` of one that
       has no ``requires.txt``. Thanks to Chandan Kumar for the patch.
 
+    - Stop following cycles when displaying a dependency graph. Thanks to
+      Andy Zhang for the patch.
+
 - locators
 
     - Skip the ``urls`` and ``digests`` entries of a project's result when
@@ -63,12 +66,15 @@ Released: Not yet.
       instead of raising ``UnboundLocalError``, as the ``tarfile`` mode was
       only picked when the format came from the filename. Thanks to QianEric
       for the patch.
-      
+
     - Allow event subscribers to unsubscribe during publication. Thanks to
       Abhi for the patch.
 
     - Handle progress correctly when the range is empty. Thanks to Abhi for the
       patch.
+
+    - Update elapsed time when stopping progress with an unknown maximum.
+      Thanks to shdra06 for the patch.
 
 - wheel
 
