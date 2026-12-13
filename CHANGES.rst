@@ -53,6 +53,12 @@ Released: Not yet.
     - Check the certificate against the tunnel host when HTTPSConnection goes
       through a proxy. Thanks to Marco Heite for the patch.
 
+    - Allow event subscribers to unsubscribe during publication. Thanks to
+      Abhi for the patch.
+
+    - Handle progress correctly when the range is empty. Thanks to Abhi for the
+      patch.
+
 - wheel
 
     - Check only the directory segments of a ``Wheel.update()`` entry for
