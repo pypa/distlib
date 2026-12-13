@@ -1472,7 +1472,7 @@ class Progress(object):
 
     @property
     def percentage(self):
-        if self.done:
+        if self.done or self.max == self.min:
             result = '100 %'
         elif self.max is None:
             result = ' ?? %'
