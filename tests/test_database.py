@@ -1101,6 +1101,28 @@ class DepGraphTestCase(LoggingCatcher, DistlibTestCase):
 
         self.checkLists(matches, expected)
 
+    def test_repr_cycle(self):
+        from distlib.database import make_dist
+
+        root = make_dist('root', '1.0')
+        middle = make_dist('middle', '1.0')
+        shared = make_dist('shared', '1.0')
+        graph = make_graph([root, middle, shared])
+        graph.add_edge(root, middle)
+        graph.add_edge(root, shared)
+        graph.add_edge(middle, shared)
+        graph.add_edge(shared, root, 'root (>=1.0)')
+
+        # Show the edge closing the cycle on both paths to shared.
+        expected = ('root 1.0\n'
+                    '    middle 1.0\n'
+                    '        shared 1.0\n'
+                    '            root 1.0 [root (>=1.0)]\n'
+                    '    shared 1.0\n'
+                    '        root 1.0 [root (>=1.0)]')
+        self.assertEqual(graph.repr_node(root), expected)
+        self.assertIn(expected, repr(graph))
+
     @requires_zlib
     def test_repr(self):
         dists = self.get_dists(self.DISTROS_DIST + self.DISTROS_EGG + self.BAD_EGGS, True)
