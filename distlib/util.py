@@ -1460,6 +1460,8 @@ class Progress(object):
     def stop(self):
         if self.max is not None:
             self.update(self.max)
+        elif self.started is not None and not self.done:
+            self.update(self.cur)
         self.done = True
 
     @property
