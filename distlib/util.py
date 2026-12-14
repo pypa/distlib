@@ -1276,26 +1276,33 @@ def unarchive(archive_filename, dest_dir, format=None, check=True):
     # and then 'x/b -> .', 'a' ends up pointing at the parent of dest_dir.
     links = {}
 
-    def resolve(path, depth=0):
+    def resolve(path, steps=None, follow_last=True):
+        if steps is None:
+            steps = [0]
         if not (path == dest_dir or path.startswith(dest_dir + os.sep)):
             return os.path.realpath(path)
         cur = dest_dir
-        parts = path[len(dest_dir):].replace('/', os.sep).split(os.sep)
+        parts = [p for p in path[len(dest_dir):].replace('/', os.sep).split(os.sep)
+                 if p not in ('', '.')]
 
-        for part in parts:
-            if part in ('', '.'):
-                continue
+        for i, part in enumerate(parts):
             if part == '..':
                 cur = os.path.dirname(cur)
             else:
                 cur = os.path.join(cur, part)
-                target = links.get(cur)
-                if target is not None:
-                    if depth >= 40:
-                        raise ValueError('too many levels of symbolic links: %r' % path)
-                    cur = resolve(os.path.join(os.path.dirname(cur), target), depth + 1)
+                if follow_last or i < len(parts) - 1:
+                    target = links.get(cur)
+                    if target is not None:
+                        if steps[0] >= 40:
+                            raise ValueError('too many levels of symbolic links: %r' % path)
+                        steps[0] += 1
+                        cur = resolve(os.path.join(os.path.dirname(cur), target), steps)
 
-        return os.path.realpath(cur)
+        if follow_last:
+            return os.path.realpath(cur)
+        if cur == dest_dir:
+            return cur
+        return os.path.join(os.path.realpath(os.path.dirname(cur)), os.path.basename(cur))
 
     def is_within(path, directory):
         try:
@@ -1333,16 +1340,40 @@ def unarchive(archive_filename, dest_dir, format=None, check=True):
         # relative to the archive root (i.e. dest_dir).
         if not (member.issym() or member.islnk()):
             return
-        if member.islnk():
-            check_path(member.linkname)
-            return
-        name = member.name.rstrip('/')
-        parent = check_path(os.path.dirname(name) or '.')
         linkname = member.linkname
         if not isinstance(linkname, text_type):
             linkname = linkname.decode('utf-8')
+        if member.islnk():
+            check_path(linkname)
+            candidates = [linkname]
+            norm = os.path.normpath(linkname)
+            if norm != linkname:
+                check_path(norm)
+                candidates.append(norm)
+            sym_targets = []
+            for candidate in candidates:
+                target_path = resolve(os.path.join(dest_dir, candidate), follow_last=False)
+                sym_target = links.get(target_path)
+                if sym_target is None and hasattr(os, 'readlink') and os.path.islink(target_path):
+                    sym_target = os.readlink(target_path)
+                    if not isinstance(sym_target, text_type):
+                        sym_target = sym_target.decode('utf-8')
+                if sym_target is not None and sym_target not in sym_targets:
+                    sym_targets.append(sym_target)
+            if not sym_targets:
+                return
+            if len(sym_targets) > 1:
+                raise ValueError('ambiguous hardlink target: %r' % linkname)
+            linkname = sym_targets[0]
+        name = member.name
+        if not isinstance(name, text_type):
+            name = name.decode('utf-8')
+        link_path = resolve(os.path.join(dest_dir, name), follow_last=False)
+        parent = os.path.dirname(link_path)
+        if link_path == dest_dir or not is_within(link_path, dest_dir) or not is_within(parent, dest_dir):
+            raise ValueError('path outside destination: %r' % link_path)
         check_path(linkname, base=parent)
-        links[os.path.join(parent, os.path.basename(name))] = linkname
+        links[link_path] = linkname
 
     def check_links():
         # Links added later can change where earlier ones point, so check
