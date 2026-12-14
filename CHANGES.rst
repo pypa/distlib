@@ -82,6 +82,9 @@ Released: Not yet.
       ``..``, so that an entry such as ``__main__..py`` is accepted there as
       it already is in ``Wheel.verify()``. Thanks to QianEric for the patch.
 
+    - Fix ``Wheel.update()`` version bumping for PEP 440 local and hyphenated
+      versions. Thanks to Kaushik for the patch.
+
 - docs
 
     - Use the real parameter names in the API reference, for ``ScriptMaker``,
