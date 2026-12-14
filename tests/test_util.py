@@ -688,6 +688,86 @@ class UtilTestCase(DistlibTestCase):
         finally:
             shutil.rmtree(work)
 
+    def test_unarchive_symlink_expansion_limit(self):
+        # A chain where each symlink references the previous one multiple times
+        # stays below the call-stack depth limit while causing exponential
+        # expansions unless total symlink expansions are capped.
+        work = tempfile.mkdtemp()
+        try:
+            arc = os.path.join(work, 'dag.tar')
+            members = []
+            s0 = tarfile.TarInfo('s0')
+            s0.type = tarfile.SYMTYPE
+            s0.linkname = '.'
+            members.append((s0, None))
+            for i in range(1, 20):
+                ti = tarfile.TarInfo('s%d' % i)
+                ti.type = tarfile.SYMTYPE
+                ti.linkname = 's%d/s%d' % (i - 1, i - 1)
+                members.append((ti, None))
+            self._make_tar(arc, members)
+            dest = os.path.join(work, 'dest')
+            os.mkdir(dest)
+            self.assertRaises(ValueError, unarchive, arc, dest, check=True)
+        finally:
+            shutil.rmtree(work)
+
+    def test_unarchive_hardlink_to_symlink_escape(self):
+        # Hardlinking a symlink from a deeper directory to a shallower one
+        # keeps its relative target, which can escape dest_dir.
+        work = tempfile.mkdtemp()
+        try:
+            arc = os.path.join(work, 'hardlink_sym.tar')
+            d1 = tarfile.TarInfo('sub')
+            d1.type = tarfile.DIRTYPE
+            d2 = tarfile.TarInfo('sub/sub2')
+            d2.type = tarfile.DIRTYPE
+            s = tarfile.TarInfo('sub/sub2/s')
+            s.type = tarfile.SYMTYPE
+            s.linkname = '../..'
+            h = tarfile.TarInfo('escape')
+            h.type = tarfile.LNKTYPE
+            h.linkname = 'sub/sub2/s'
+            self._make_tar(arc, [(d1, None), (d2, None), (s, None), (h, None)])
+            dest = os.path.join(work, 'dest')
+            os.mkdir(dest)
+            self.assertRaises(ValueError, unarchive, arc, dest, check=True)
+            self.assertFalse(os.path.lexists(os.path.join(dest, 'escape')))
+
+            # A hardlink aliasing a symlink can also retarget an earlier link.
+            arc2 = os.path.join(work, 'hardlink_retarget.tar')
+            x = tarfile.TarInfo('x')
+            x.type = tarfile.DIRTYPE
+            dot = tarfile.TarInfo('dot')
+            dot.type = tarfile.SYMTYPE
+            dot.linkname = '.'
+            a = tarfile.TarInfo('a')
+            a.type = tarfile.SYMTYPE
+            a.linkname = 'x/b/../..'
+            b = tarfile.TarInfo('x/b')
+            b.type = tarfile.LNKTYPE
+            b.linkname = 'dot'
+            self._make_tar(arc2, [(x, None), (dot, None), (a, None), (b, None)])
+            shutil.rmtree(dest)
+            os.mkdir(dest)
+            self.assertRaises(ValueError, unarchive, arc2, dest, check=True)
+            self.assertFalse(os.path.lexists(os.path.join(dest, 'a')))
+
+            # Non-normalized hardlink targets (which tarfile.data_filter
+            # normalizes via os.path.normpath) must also be caught.
+            for idx, target in enumerate(('sub/sub2/s/.', 'sub/sub2/s/x/..')):
+                arc_norm = os.path.join(work, 'hardlink_norm_%d.tar' % idx)
+                hn = tarfile.TarInfo('escape')
+                hn.type = tarfile.LNKTYPE
+                hn.linkname = target
+                self._make_tar(arc_norm, [(d1, None), (d2, None), (s, None), (hn, None)])
+                shutil.rmtree(dest)
+                os.mkdir(dest)
+                self.assertRaises(ValueError, unarchive, arc_norm, dest, check=True)
+                self.assertFalse(os.path.lexists(os.path.join(dest, 'escape')))
+        finally:
+            shutil.rmtree(work)
+
     # @unittest.skipUnless(os.name == 'nt', 'Test is only valid for Windows')
     # def test_unarchive_diagnostic(self):
         # work = tempfile.mkdtemp()
