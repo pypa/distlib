@@ -125,7 +125,7 @@ class Manifest(object):
     def clear(self):
         """Clear all collected files."""
         self.files = set()
-        self.allfiles = []
+        self.allfiles = None
 
     def process_directive(self, directive):
         """

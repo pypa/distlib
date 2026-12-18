@@ -192,6 +192,23 @@ class WheelTestCase(DistlibTestCase):
                 if parts >= (2, 5):
                     self.assertTrue(filter(lambda o: o[-1] == 'manylinux1_%s' % arch, tags))
 
+    @unittest.skipUnless(sys.platform == 'darwin', 'macOS only')
+    def test_compatible_tags_earlier_macos(self):
+        m = re.match(r'macosx_(\d+)_\d+_(\w+)$', ARCH)
+        if not m or int(m.group(1)) < 11:
+            self.skipTest('needs macOS 11 or later')
+        major, arch = int(m.group(1)), m.group(2)
+        arches = set(t[2] for t in COMPATIBLE_TAGS)
+        for earlier in range(major - 1, 10, -1):
+            self.assertIn('macosx_%d_0_%s' % (earlier, arch), arches)
+        if arch == 'arm64':
+            self.assertNotIn('macosx_10_9_arm64', arches)
+        else:
+            self.assertIn('macosx_10_16_%s' % arch, arches)
+            self.assertIn('macosx_10_9_%s' % arch, arches)
+        name = 'dummy-0.1-%s-none-macosx_11_0_%s.whl' % (IMPVER, arch)
+        self.assertTrue(is_compatible(name))
+
     def test_is_compatible(self):
         fn = os.path.join(HERE, 'dummy-0.1-py27-none-any.whl')
         if PYVER in ('py27', 'py30', 'py31'):
@@ -646,6 +663,113 @@ class WheelTestCase(DistlibTestCase):
         md = w.metadata
         self.assertEqual(md.run_requires, ['numpy'])
         self.assertEqual(md.version, '0.1+123')
+
+    def test_update_dots_in_entry_name(self):
+        # See issue 115: verify() allows an entry whose filename contains
+        # '..', e.g. __main__..py, so update() has to allow it as well.
+        workdir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, workdir)
+        fn = 'valid_wheel-0.0.1-py3-none-any.whl'
+        dfn = os.path.join(workdir, fn)
+        shutil.copyfile(os.path.join(HERE, fn), dfn)
+        w = Wheel(dfn)
+        self.assertFalse(w.update(self.wheel_modifier_nop))
+        self.assertTrue(w.update(lambda path_map: True))
+        w = Wheel(dfn)
+        w.verify()
+        self.assertEqual(w.metadata.version, '0.0.1+1')
+
+    def test_update_repeated_and_local_versions(self):
+        workdir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, workdir)
+        fn = 'dummy-0.1-py27-none-any.whl'
+        sfn = os.path.join(HERE, fn)
+        dfn = os.path.join(workdir, fn)
+        md_key = 'dummy-0.1.dist-info/%s' % LEGACY_METADATA_FILENAME
+
+        def set_version(version):
+            def modifier(path_map):
+                mdpath = path_map[md_key]
+                md = Metadata(path=mdpath)
+                md.version = version
+                md.write(path=mdpath, legacy=True)
+                return True
+            return modifier
+
+        # Repeated automatic updates increment the PEP 440 local version.
+        shutil.copyfile(sfn, dfn)
+        self.assertTrue(Wheel(dfn).update(lambda path_map: True))
+        self.assertEqual(Wheel(dfn).metadata.version, '0.1+1')
+        self.assertTrue(Wheel(dfn).update(lambda path_map: True))
+        w = Wheel(dfn)
+        w.verify()
+        self.assertEqual(w.metadata.version, '0.1+2')
+
+        # Existing local versions (numeric, multi-part, non-numeric, hyphenated)
+        # and hyphenated PEP 440 dev versions are bumped to valid local versions.
+        cases = [
+            ('0.1+1.2', '0.1+1.3'),
+            ('0.1+abc', '0.1+abc.1'),
+            ('0.1+abc.1', '0.1+abc.2'),
+            ('0.1+1-2', '0.1+1-2.1'),
+            ('0.1+1_2', '0.1+1_2.1'),
+            ('1.0-dev1', '1.0-dev1+1'),
+            ('1!2.0+0', '1!2.0+1'),
+        ]
+        for initial, expected in cases:
+            shutil.copyfile(sfn, dfn)
+            self.assertTrue(Wheel(dfn).update(set_version(initial)))
+            self.assertEqual(Wheel(dfn).metadata.version, initial)
+            self.assertTrue(Wheel(dfn).update(lambda path_map: True))
+            w = Wheel(dfn)
+            w.verify()
+            self.assertEqual(w.metadata.version, expected)
+
+        # Non-PEP-440 versions are left unchanged without raising, while
+        # whitespace-padded PEP 440 versions are stripped before bumping.
+        def set_raw_version(new_version_bytes):
+            def modifier(path_map):
+                mdpath = path_map[md_key]
+                with open(mdpath, 'rb') as f:
+                    data = f.read()
+                data = data.replace(b'Version: 0.1', b'Version: ' + new_version_bytes)
+                with open(mdpath, 'wb') as f:
+                    f.write(data)
+                return True
+            return modifier
+
+        shutil.copyfile(sfn, dfn)
+        self.assertTrue(Wheel(dfn).update(set_raw_version(b'1.0-foo')))
+        self.assertEqual(Wheel(dfn).metadata.version, '1.0-foo')
+        self.assertTrue(Wheel(dfn).update(lambda path_map: True))
+        w = Wheel(dfn)
+        w.verify()
+        self.assertEqual(w.metadata.version, '1.0-foo')
+
+        shutil.copyfile(sfn, dfn)
+        self.assertTrue(Wheel(dfn).update(set_raw_version(b'0.1 ')))
+        self.assertEqual(Wheel(dfn).metadata.version, '0.1 ')
+        self.assertTrue(Wheel(dfn).update(lambda path_map: True))
+        w = Wheel(dfn)
+        w.verify()
+        self.assertEqual(w.metadata.version, '0.1+1')
+
+        # Local numeric segments that hit Python's int-to-str digit limit fall
+        # back to appending '.1' instead of raising ValueError.
+        if hasattr(sys, 'get_int_max_str_digits'):
+            limit = sys.get_int_max_str_digits()
+            if limit:
+                max_local = '0.1+' + ('9' * limit)
+                shutil.copyfile(sfn, dfn)
+                self.assertTrue(Wheel(dfn).update(set_version(max_local)))
+                self.assertTrue(Wheel(dfn).update(lambda path_map: True))
+                w = Wheel(dfn)
+                w.verify()
+                self.assertEqual(w.metadata.version, max_local + '.1')
+                self.assertTrue(Wheel(dfn).update(lambda path_map: True))
+                w = Wheel(dfn)
+                w.verify()
+                self.assertEqual(w.metadata.version, max_local + '.2')
 
     def test_info(self):
         fn = os.path.join(HERE, 'dummy-0.1-py27-none-any.whl')

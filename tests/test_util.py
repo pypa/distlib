@@ -29,7 +29,7 @@ from distlib.compat import cache_from_source
 from distlib.util import (get_export_entry, ExportEntry, resolve, get_cache_base, path_to_cache_dir, zip_dir,
                           parse_credentials, ensure_slash, split_filename, EventMixin, Sequencer, unarchive, Progress,
                           iglob, RICH_GLOB, parse_requirement, get_extras, Configurator, read_exports, write_exports,
-                          FileOperator, is_string_sequence, get_package_data, convert_path)
+                          FileOperator, is_string_sequence, get_package_data, convert_path, PyPIRCFile)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 IN_GITHUB_WORKFLOW = in_github_workflow()
@@ -174,6 +174,22 @@ class UtilTestCase(DistlibTestCase):
             self.assertEqual(CP(''), '')
             self.assertRaises(ValueError, CP, '/foo')
             self.assertRaises(ValueError, CP, 'foo/')
+
+    def test_event_subscriber_can_unsubscribe_during_publication(self):
+        events = EventMixin()
+
+        def once(event):
+            events.remove(event, once)
+            return 'once'
+
+        def always(event):
+            return event
+
+        events.add('change', once)
+        events.add('change', always)
+
+        self.assertEqual(events.publish('change'), ['once', 'change'])
+        self.assertEqual(events.publish('change'), ['change'])
 
     def test_events(self):
         collected = []
@@ -505,6 +521,32 @@ class UtilTestCase(DistlibTestCase):
             finally:
                 shutil.rmtree(work)
 
+    def test_unarchive_explicit_format(self):
+        # The tarfile mode was only picked when the format came from the
+        # filename, so an explicit format raised UnboundLocalError.
+        formats = (
+            ('good.tar.gz', 'tgz'),
+            ('good.tar.bz2', 'tbz'),
+            ('good.tar', 'tar'),
+            ('good.zip', 'zip'),
+        )
+        for fn, fmt in formats:
+            td = tempfile.mkdtemp()
+            try:
+                name = os.path.join(HERE, fn)
+                unarchive(name, td, format=fmt)
+                for member in ('file1.txt', 'subdir/subsubdir/file3.txt'):
+                    p = os.path.join(td, *member.split('/'))
+                    self.assertTrue(os.path.isfile(p), '%s: %s not extracted' % (fmt, member))
+            finally:
+                shutil.rmtree(td)
+        td = tempfile.mkdtemp()
+        try:
+            name = os.path.join(HERE, 'good.tar')
+            self.assertRaises(ValueError, unarchive, name, td, format='rar')
+        finally:
+            shutil.rmtree(td)
+
     def _make_tar(self, path, members):
         with tarfile.open(path, 'w') as tf:
             for ti, data in members:
@@ -599,6 +641,121 @@ class UtilTestCase(DistlibTestCase):
         finally:
             shutil.rmtree(work)
 
+    def test_unarchive_symlink_changed_by_later_link(self):
+        # a -> x/b/../.. resolves to dest while x/b is a plain name, but the
+        # later x/b -> . makes a point at dest's parent. a/file must be
+        # rejected even without filters.
+        work = tempfile.mkdtemp()
+        try:
+            arc = os.path.join(work, 'later.tar')
+            x = tarfile.TarInfo('x')
+            x.type = tarfile.DIRTYPE
+            a = tarfile.TarInfo('a')
+            a.type = tarfile.SYMTYPE
+            a.linkname = 'x/b/../..'
+            b = tarfile.TarInfo('x/b')
+            b.type = tarfile.SYMTYPE
+            b.linkname = '.'
+            f = tarfile.TarInfo('a/distlib_poc_marker.txt')
+            f.size = 4
+            self._make_tar(arc, [(x, None), (a, None), (b, None), (f, b'PWND')])
+            dest = os.path.join(work, 'dest')
+            os.mkdir(dest)
+            self.assertRaises(ValueError, unarchive, arc, dest, check=True)
+            self.assertFalse(os.path.exists(os.path.join(work, 'distlib_poc_marker.txt')))
+            # The link alone, with no member written through it, is rejected too.
+            self._make_tar(arc, [(x, None), (a, None), (b, None)])
+            shutil.rmtree(dest)
+            os.mkdir(dest)
+            self.assertRaises(ValueError, unarchive, arc, dest, check=True)
+        finally:
+            shutil.rmtree(work)
+
+    def test_unarchive_symlink_loop(self):
+        work = tempfile.mkdtemp()
+        try:
+            arc = os.path.join(work, 'loop.tar')
+            a = tarfile.TarInfo('a')
+            a.type = tarfile.SYMTYPE
+            a.linkname = 'b'
+            b = tarfile.TarInfo('b')
+            b.type = tarfile.SYMTYPE
+            b.linkname = 'a'
+            self._make_tar(arc, [(a, None), (b, None)])
+            dest = os.path.join(work, 'dest')
+            os.mkdir(dest)
+            self.assertRaises((OSError, ValueError), unarchive, arc, dest, check=True)
+        finally:
+            shutil.rmtree(work)
+
+    # @unittest.skipUnless(os.name == 'nt', 'Test is only valid for Windows')
+    # def test_unarchive_diagnostic(self):
+        # work = tempfile.mkdtemp()
+        # try:
+            # os.mkdir(os.path.join(work, 'x'))
+            # os.mkdir(os.path.join(work, 'y'))
+
+            # # Create a symlink whose target doesn't exist yet.
+            # os.symlink(
+                # 'x/b',
+                # os.path.join(work, 'a'),
+                # target_is_directory=True
+            # )
+
+            # print('\na is symlink:', os.path.islink(os.path.join(work, 'a')))
+            # print('a is directory:', os.path.isdir(os.path.join(work, 'a')))
+
+            # # Now create its target as a directory symlink.
+            # os.symlink(
+                # '../y',
+                # os.path.join(work, 'x', 'b'),
+                # target_is_directory=True
+            # )
+
+            # print('a is directory after retarget:', os.path.isdir(
+                # os.path.join(work, 'a')
+            # ))
+
+            # with open(os.path.join(work, 'a', 'data.txt'), 'wb') as fp:
+                # fp.write(b'DATA')
+
+            # print('file exists:', os.path.exists(
+                # os.path.join(work, 'y', 'data.txt')
+            # ))
+        # finally:
+            # shutil.rmtree(work)
+
+    @unittest.skipIf(os.name == 'nt', 'POSIX symlink behaviour is needed')
+    def test_unarchive_symlink_retargeted_inside(self):
+        # A later link that changes an earlier one, but keeps everything
+        # inside the destination, is still accepted.
+        work = tempfile.mkdtemp()
+        try:
+            arc = os.path.join(work, 'inside.tar')
+            members = []
+            for name in ('x', 'y'):
+                d = tarfile.TarInfo(name)
+                d.type = tarfile.DIRTYPE
+                d.mode = 0o755
+                members.append((d, None))
+            a = tarfile.TarInfo('a')
+            a.type = tarfile.SYMTYPE
+            a.linkname = 'x/b'
+            b = tarfile.TarInfo('x/b')
+            b.type = tarfile.SYMTYPE
+            b.linkname = '../y'
+            f = tarfile.TarInfo('a/data.txt')
+            f.size = 4
+            members.extend([(a, None), (b, None), (f, b'DATA')])
+            self._make_tar(arc, members)
+            dest = os.path.join(work, 'dest')
+            os.mkdir(dest)
+            unarchive(arc, dest, check=True)
+            with open(os.path.join(dest, 'y', 'data.txt'), 'rb') as fp:
+                self.assertEqual(fp.read(), b'DATA')
+        finally:
+            shutil.rmtree(work)
+
     def test_string_sequence(self):
         self.assertTrue(is_string_sequence(['a']))
         self.assertTrue(is_string_sequence(['a', 'b']))
@@ -690,6 +847,48 @@ class UtilTestCase(DistlibTestCase):
         self.assertEqual(cfg['d'], {'foo': 'bar', 'bar': 'baz'})
         self.assertEqual(cfg['e'], {'foo': 'bar', 'bar': 'baz'})
 
+    def test_pypirc(self):
+        # The example from docs/tutorial.rst: two index-servers, each with its
+        # own credentials; a server is identified by its repository URL.
+        content = textwrap.dedent("""\
+            [distutils]
+            index-servers =
+                pypi
+                test
+
+            [pypi]
+            username: me
+            password: my_strong_password
+
+            [test]
+            repository: http://localhost:8080/
+            username: test
+            password: secret
+            """)
+        fd, fn = tempfile.mkstemp()
+        os.close(fd)
+        self.addCleanup(os.remove, fn)
+        pypi = {
+            'server': 'pypi',
+            'username': 'me',
+            'password': 'my_strong_password',
+            'repository': PyPIRCFile.DEFAULT_REPOSITORY,
+            'realm': 'pypi',
+        }
+        test = {
+            'server': 'test',
+            'username': 'test',
+            'password': 'secret',
+            'repository': 'http://localhost:8080/',
+            'realm': 'pypi',
+        }
+        for order in (('pypi', 'test'), ('test', 'pypi')):
+            listed = ''.join('    %s\n' % s for s in order)
+            with open(fn, 'w') as f:
+                f.write(content.replace('    pypi\n    test\n', listed, 1))
+            self.assertEqual(PyPIRCFile(fn, url=PyPIRCFile.DEFAULT_REPOSITORY).read(), pypi)
+            self.assertEqual(PyPIRCFile(fn, url=test['repository']).read(), test)
+
 
 def _speed_range(min_speed, max_speed):
     return tuple(['%d KB/s' % v for v in range(min_speed, max_speed + 1)])
@@ -701,6 +900,30 @@ def _eta_range(min_eta, max_eta, prefix='ETA '):
 
 
 class ProgressTestCase(DistlibTestCase):
+
+    def test_stop_with_unknown_maximum(self):
+        now = 0
+        self.addCleanup(setattr, time, 'time', time.time)
+        time.time = lambda: now
+        bar = Progress(maxval=None).start()
+        now = 2
+        bar.increment(100)
+        now = 5
+        bar.stop()
+        self.assertEqual(bar.cur, 100)
+        self.assertEqual(bar.ETA, 'Done: 00:00:05')
+        self.assertEqual(bar.speed, '20 B/s')
+        now = 8
+        bar.stop()
+        self.assertEqual(bar.elapsed, 5)
+
+    def test_empty_progress_range_is_complete(self):
+        for value in (0, 10):
+            bar = Progress(minval=value, maxval=value).start()
+            self.assertEqual(bar.percentage, '100 %')
+            bar.stop()
+            self.assertEqual(bar.percentage, '100 %')
+
     # Of late, the speed tests keep failing on Windows
     @unittest.skipIf(IN_GITHUB_WORKFLOW, 'Test disabled on some environments due to performance')
     def test_basic(self):
@@ -830,6 +1053,18 @@ class FileOpsTestCase(DistlibTestCase):
         self.fileop.ensure_removed(path)
         self.assertFalse(os.path.lexists(path))
         self.assertTrue(os.path.isfile(marker))
+
+    @unittest.skipIf(os.name != 'posix', 'Test requires symbolic links')
+    def test_write_binary_file_dangling_symlink(self):
+        path = os.path.join(self.workdir, 'link')
+        target = os.path.join(self.workdir, 'missing')
+        os.symlink(target, path)
+        self.fileop.write_binary_file(path, b'data')
+        self.assertFalse(os.path.islink(path))
+        self.assertTrue(os.path.isfile(path))
+        with open(path, 'rb') as f:
+            self.assertEqual(f.read(), b'data')
+        self.assertFalse(os.path.lexists(target))
 
     def test_is_writable(self):
         sd = 'subdir'
@@ -1050,6 +1285,29 @@ class GlobTestCase(GlobTestCaseBase):
         }
         self.assertGlobMatch(glob, spec)
 
+    def test_recursive_glob_after_wildcard(self):
+        for glob in (os.path.join('b?bar', '**', 'tip', '*.t?l'), os.path.join('{babar,zozo}', '**', 'tip', '*.t?l'),
+                     os.path.join('[b]abar', '**', 'tip', '*.t?l')):
+            spec = {
+                'babar/zaza/zuzu/tip/coucou.tpl': True,
+                'babar/tip/coucou.tpl': True,
+                'babar/z/tip/coucou.bin': False,
+                'zozo/tip/babar.tpl': glob.startswith('{'),
+                'Donotwant': False
+            }
+            self.assertGlobMatch(glob, spec)
+
+        glob = os.path.join('*', '**')
+        spec = {
+            'babar/zaza/': True,
+            'babar/zaza/zuzu/': True,
+            'babar/zaza/zuzu/toto.xml': True,
+            'babar/bubu.tpl': True,
+            'zozo/tip/': True,
+            'zozo/tip/babar.tpl': True
+        }
+        self.assertGlobMatch(glob, spec)
+
     def test_glob_set_tail(self):
         glob = os.path.join('bin', '*.{bin,sh,exe}')
         spec = {
@@ -1227,6 +1485,103 @@ class GlobTestCase(GlobTestCaseBase):
         for requested, available, expected in cases:
             actual = get_extras(requested, available)
             self.assertEqual(actual, expected)
+
+
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+@unittest.skipIf(ssl is None, 'SSL not available')
+class HTTPSTunnelTestCase(DistlibTestCase):
+    """
+    Requests made through an HTTP proxy are tunnelled with CONNECT, so the
+    certificate must be checked against the target host, not the proxy.
+    """
+
+    def start_proxy(self):
+        # A CONNECT proxy which terminates TLS itself, using a certificate for
+        # its own name (localhost) whatever host the client asked for.
+        import socket
+        import threading
+
+        certfile = os.path.join(HERE, 'keycert.pem')
+        context = ssl.SSLContext(ssl.PROTOCOL_SSLv23)
+        context.load_cert_chain(certfile)
+        listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        listener.bind(('127.0.0.1', 0))
+        listener.listen(5)
+        self.addCleanup(listener.close)
+        port = listener.getsockname()[1]
+
+        def handle(conn):
+            try:
+                data = b''
+                while b'\r\n\r\n' not in data:
+                    chunk = conn.recv(4096)
+                    if not chunk:
+                        return
+                    data += chunk
+                conn.sendall(b'HTTP/1.0 200 Connection established\r\n\r\n')
+                conn = context.wrap_socket(conn, server_side=True)
+                data = b''
+                while b'\r\n\r\n' not in data:
+                    chunk = conn.recv(4096)
+                    if not chunk:
+                        return
+                    data += chunk
+                body = b'from the proxy'
+                conn.sendall(b'HTTP/1.0 200 OK\r\nContent-Length: ' + str(len(body)).encode('ascii') +
+                             b'\r\nConnection: close\r\n\r\n' + body)
+            except Exception:
+                pass
+            finally:
+                conn.close()
+
+        def serve():
+            while True:
+                try:
+                    conn, _ = listener.accept()
+                except Exception:
+                    return
+                t = threading.Thread(target=handle, args=(conn,))
+                t.daemon = True
+                t.start()
+
+        t = threading.Thread(target=serve)
+        t.daemon = True
+        t.start()
+        return port
+
+    def open_via_proxy(self, url):
+        from distlib.compat import build_opener
+        from distlib.util import HTTPSHandler
+        try:
+            from urllib.request import ProxyHandler
+        except ImportError:  # pragma: no cover
+            from urllib2 import ProxyHandler
+
+        port = self.start_proxy()
+        saved = {}
+        for k in ('no_proxy', 'NO_PROXY'):
+            if k in os.environ:
+                saved[k] = os.environ.pop(k)
+        self.addCleanup(os.environ.update, saved)
+        # The proxy's own name matches its certificate.
+        proxy = ProxyHandler({'https': 'http://localhost:%d' % port})
+        opener = build_opener(proxy, HTTPSHandler(os.path.join(HERE, 'keycert.pem')))
+        return opener.open(url, timeout=10)
+
+    def test_proxy_cannot_impersonate_target(self):
+        from distlib.compat import CertificateError, URLError
+        self.assertRaises((CertificateError, URLError, ssl.SSLError), self.open_via_proxy,
+                          'https://distlib-target.invalid/')
+
+    def test_tunnel_to_matching_host(self):
+        response = self.open_via_proxy('https://localhost/')
+        try:
+            self.assertEqual(response.read(), b'from the proxy')
+        finally:
+            response.close()
 
 
 if __name__ == '__main__':  # pragma: no cover

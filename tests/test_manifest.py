@@ -67,6 +67,18 @@ class ManifestTestCase(DistlibTestCase):
         self.assertFalse(mf.files)
         self.assertFalse(mf.allfiles)
 
+    def test_include_after_clear(self):
+        # A cleared manifest is like a freshly created one: the next directive
+        # has to explore the tree again, so that the files are found.
+        mf = self.manifest
+        mf.process_directive('include README.txt')
+        self.assertTrue(mf.allfiles)
+        mf.clear()
+        mf.process_directive('include README.txt')
+        actual = self.get_files(mf.files)
+        expected = set(['README.txt'])
+        self.assertEqual(actual, expected)
+
     def test_invalid(self):
         mf = self.manifest
         self.assertRaises(DistlibException, mf.process_directive, 'random abc')

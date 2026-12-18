@@ -155,9 +155,6 @@ class LegacyMetadataTestCase(LoggingCatcher, TempdirManager, DistlibTestCase):
         finally:
             fp.close()
 
-        # XXX when keywords are not defined, metadata will have
-        # 'Keywords': [] but metadata2 will have 'Keywords': ['']
-        # because of a value.split(',') in LegacyMetadata.get
         self.assertEqual(metadata.items(), metadata2.items())
 
         # ASCII also works, it's a subset of UTF-8
@@ -355,6 +352,21 @@ class LegacyMetadataTestCase(LoggingCatcher, TempdirManager, DistlibTestCase):
         metadata.read_file(out)
         self.assertEqual(wanted, metadata['Description'])
 
+    def test_empty_keywords_and_platform(self):
+        for field in ('Keywords', 'Platform'):
+            metadata = LegacyMetadata()
+            metadata[field] = ''
+            self.assertEqual(metadata[field], [])
+            metadata[field] = 'one, ,two,'
+            self.assertEqual(metadata[field], ['one', 'two'])
+
+        # an empty Keywords header is what is written when there are none
+        out = StringIO()
+        LegacyMetadata(mapping={'name': 'example', 'version': '1.0'}).write_file(out)
+        again = LegacyMetadata()
+        again.read_file(StringIO(out.getvalue()))
+        self.assertEqual(again['Keywords'], [])
+
     def test_description_folding(self):
         # make sure the indentation is preserved
         out = StringIO()
@@ -387,6 +399,38 @@ class LegacyMetadataTestCase(LoggingCatcher, TempdirManager, DistlibTestCase):
         again = LegacyMetadata()
         again.read_file(StringIO(out.getvalue()))
         self.assertEqual(again['Description'], 'Example\n=======\n\nText.\n')
+
+    def test_project_url_with_a_comma_in_the_url(self):
+        # only the first comma separates the label from the URL
+        content = ('Metadata-Version: 2.1\nName: example\nVersion: 1.0\n'
+                   'Project-URL: Docs, https://example.com/?a=1,2\nProject-URL: Source,https://example.com/src\n\n')
+        metadata = LegacyMetadata()
+        metadata.read_file(StringIO(content))
+        self.assertEqual(metadata['Project-URL'], [('Docs', ' https://example.com/?a=1,2'),
+                                                   ('Source', 'https://example.com/src')])
+
+        out = StringIO()
+        metadata.write_file(out)
+        self.assertIn('Project-URL: Docs, https://example.com/?a=1,2\n', out.getvalue())
+
+        urls = Metadata(fileobj=StringIO(content)).urls[0]
+        self.assertEqual(urls, {'Docs': 'https://example.com/?a=1,2', 'Source': 'https://example.com/src'})
+
+    def test_dynamic_is_repeatable(self):
+        # PEP 643: Dynamic is repeated, once for each field that is dynamic
+        content = 'Metadata-Version: 2.2\nName: example\nVersion: 1.0\nDynamic: Author\nDynamic: Classifier\n\n'
+        metadata = LegacyMetadata()
+        metadata.read_file(StringIO(content))
+        self.assertEqual(metadata['Dynamic'], ['Author', 'Classifier'])
+
+        out = StringIO()
+        metadata.write_file(out)
+        self.assertIn('Dynamic: Author\nDynamic: Classifier\n', out.getvalue())
+        again = LegacyMetadata()
+        again.read_file(StringIO(out.getvalue()))
+        self.assertEqual(again['Dynamic'], ['Author', 'Classifier'])
+
+        self.assertEqual(LegacyMetadata(mapping={'name': 'example', 'version': '1.0'})['Dynamic'], [])
 
     def test_project_url(self):
         metadata = LegacyMetadata()

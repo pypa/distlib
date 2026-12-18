@@ -220,7 +220,7 @@ _VERSIONS_FIELDS = ('Requires-Python', )
 _VERSION_FIELDS = ('Version', )
 _LISTFIELDS = ('Platform', 'Classifier', 'Obsoletes', 'Requires', 'Provides', 'Obsoletes-Dist', 'Provides-Dist',
                'Requires-Dist', 'Requires-External', 'Project-URL', 'Supported-Platform', 'Setup-Requires-Dist',
-               'Provides-Extra', 'Extension', 'License-File', 'Import-Name', 'Import-Namespace')
+               'Provides-Extra', 'Extension', 'License-File', 'Import-Name', 'Import-Namespace', 'Dynamic')
 _LISTTUPLEFIELDS = ('Project-URL', )
 
 _ELEMENTSFIELD = ('Keywords', )
@@ -359,7 +359,7 @@ class LegacyMetadata(object):
                 # we can have multiple lines
                 values = msg.get_all(field)
                 if field in _LISTTUPLEFIELDS and values is not None:
-                    values = [tuple(value.split(',')) for value in values]
+                    values = [tuple(value.split(',', 1)) for value in values]
                 self.set(field, values)
             else:
                 # single line
@@ -445,7 +445,7 @@ class LegacyMetadata(object):
 
         if ((name in _ELEMENTSFIELD or name == 'Platform') and not isinstance(value, (list, tuple))):
             if isinstance(value, string_types):
-                value = [v.strip() for v in value.split(',')]
+                value = [v.strip() for v in value.split(',') if v.strip()]
             else:
                 value = []
         elif (name in _LISTFIELDS and not isinstance(value, (list, tuple))):

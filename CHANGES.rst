@@ -1,10 +1,103 @@
 Change log for ``distlib``
 --------------------------
 
-0.4.5 (future)
+0.4.6 (future)
 ~~~~~~~~~~~~~~
 
 Released: Not yet.
+
+- database
+
+    - Read ``requires.txt`` of a zipped ``.egg`` that has no ``top_level.txt``,
+      instead of dropping the requirements, and ``top_level.txt`` of one that
+      has no ``requires.txt``. Thanks to Chandan Kumar for the patch.
+
+    - Stop following cycles when displaying a dependency graph. Thanks to
+      Andy Zhang for the patch.
+
+- locators
+
+    - Skip the ``urls`` and ``digests`` entries of a project's result when
+      ``AggregatingLocator`` checks the versions found by one of its locators
+      against the requirement, so that ``locate()`` returns the matching
+      distribution instead of raising ``UnsupportedVersionError: Not a valid
+      version: urls``, and so that a locator with no matching version no longer
+      stops the search in the locators after it. Thanks to QianEric for the patch.
+
+- manifest
+
+    - Explore the directory tree again in the next directive processed after
+      ``Manifest.clear()``, so that it finds the files instead of reporting that
+      none of them match. Thanks to QianEric for the patch.
+
+- markers
+
+    - Compare the names in ``extra`` markers in their normalized form, as PEP 685
+      requires, so that ``extra == "foo_bar"`` matches the extra ``Foo-Bar``.
+      Thanks to Romil Patel for the patch.
+
+- metadata
+
+    - Read and write every ``Dynamic`` header of legacy metadata, as a list, as
+      PEP 643 allows it to be repeated, instead of keeping only the first one.
+      Thanks to Chandan Kumar for the patch.
+
+    - Keep the whole URL of a ``Project-URL`` header of legacy metadata when it
+      contains a comma, instead of dropping what follows the comma.
+      Thanks to Chandan Kumar for the patch.
+
+- util
+
+    - Remove a dangling symbolic link before writing to its path with
+      ``FileOperator.write_binary_file()``, instead of following it and
+      writing the data to the link's target. Thanks to QianEric for the patch.
+
+    - Read the credentials of the ``index-servers`` entry whose repository
+      matches the index URL in ``PyPIRCFile.read()``, instead of those of the
+      last entry in the list. Thanks to QianEric for the patch.
+
+    - Check archive symlinks again when a later link changes their target in
+      ``unarchive()``. Thanks to Marco Heite for the patch.
+
+    - Check the certificate against the tunnel host when HTTPSConnection goes
+      through a proxy. Thanks to Marco Heite for the patch.
+
+    - Read a tarball passed to ``unarchive()`` with an explicit ``format``,
+      instead of raising ``UnboundLocalError``, as the ``tarfile`` mode was
+      only picked when the format came from the filename. Thanks to QianEric
+      for the patch.
+
+    - Allow event subscribers to unsubscribe during publication. Thanks to
+      Abhi for the patch.
+
+    - Handle progress correctly when the range is empty. Thanks to Abhi for the
+      patch.
+
+    - Update elapsed time when stopping progress with an unknown maximum.
+      Thanks to shdra06 for the patch.
+
+- wheel
+
+    - Check only the directory segments of a ``Wheel.update()`` entry for
+      ``..``, so that an entry such as ``__main__..py`` is accepted there as
+      it already is in ``Wheel.verify()``. Thanks to QianEric for the patch.
+
+    - Fix ``Wheel.update()`` version bumping for PEP 440 local and hyphenated
+      versions. Thanks to Kaushik for the patch.
+
+- docs
+
+    - Use the real parameter names in the API reference, for ``ScriptMaker``,
+      ``enquote_executable()``, ``DirectoryLocator``, ``DependencyFinder.find()``,
+      ``PackageIndex.search()``, ``PackageIndex.upload_file()`` and ``Wheel``, and
+      remove parameters that no longer exist from ``read_exports()``,
+      ``write_exports()`` and ``PackageIndex``. Thanks to Thejesh for the patch.
+
+
+0.4.5
+~~~~~
+
+Released: 2026-12-10
 
 - compat
 
@@ -16,15 +109,16 @@ Released: Not yet.
     - Read ``top_level.txt`` from ``.egg-info`` directories, so that
       ``EggInfoDistribution.modules`` is populated for that layout, as it
       already is for the ``.egg`` and ``.dist-info`` layouts.
-      Thanks to QianEric for the patch.
+      Thanks to Chandan Kumar for the patch.
 
     - Report each dependent distribution once in ``get_dependent_dists()``, so
       that a distribution reached along more than one path is no longer listed
-      twice.
+      twice. Thanks to QianEric for the patch.
 
     - Prefix the digest returned by ``get_hash()`` with the hasher that produced
       it, so that ``check_installed_files()`` no longer reports every file as
       modified when a ``RECORD`` entry names a hash other than the default.
+      Thanks to QianEric for the patch.
 
 - manifest
 
@@ -39,6 +133,7 @@ Released: Not yet.
     - Raise ``SyntaxError`` for a marker that is a variable or a string alone, such as
       ``python_version`` in ``foo ; python_version``. It was accepted, and
       ``interpret()`` returned the value of the variable, so the requirement always applied.
+      Thanks to Chandan Kumar for the patch.
 
     - Accept a wildcard in ``==`` and ``!=`` comparisons of ``python_version``,
       ``python_full_version`` and ``implementation_version`` markers, as in
@@ -53,6 +148,11 @@ Released: Not yet.
     - Convert the ``Keywords`` header of legacy metadata to ``keywords`` when
       the metadata is exposed as the JSON mapping, so that
       ``Metadata.dictionary`` and ``Metadata.write()`` no longer drop it.
+      Thanks to QianEric for the patch.
+
+    - Read an empty ``Keywords`` or ``Platform`` value of legacy metadata as an
+      empty list, not as a list holding one empty string. Thanks to Chandan Kumar for
+      the patch.
 
     - Don't write the blank lines at the start of a description in legacy
       metadata with a line prefix, so that the description no longer reads
@@ -89,6 +189,10 @@ Released: Not yet.
     - Keep multi-digit Python versions in ``split_filename()``. Thanks to
       Syed Ahnaf Raza for the patch.
 
+    - Expand the wildcards in the directories before ``**`` in ``iglob()``, so
+      that a pattern such as ``src/*/**`` matches the files below ``src/pkg``
+      instead of nothing. Thanks to Chandan Kumar for the patch.
+
 - version
 
     - Return no exact version for wildcard prefix constraints.
@@ -107,6 +211,9 @@ Released: Not yet.
     - Keep the case of entrypoint names in ``read_exports()`` and ``write_exports()``.
       Thanks to Chandan Kumar for the patch.
 
+    - Match the release of a version, not its text, in prefix and compatible-release
+      comparisons. Thanks to Chandan Kumar for the patch.
+
 - wheel
 
     - Look up the tags of a wheel in the set of compatible tags in
@@ -114,6 +221,10 @@ Released: Not yet.
       Thanks to Gal Be for the patch.
 
     - Fix path escape in Wheel.update(). Thanks to vdb for the report.
+
+    - Include the earlier macOS releases in the compatible tags, so that wheels built for
+      an older release, such as ``macosx_11_0_arm64`` or ``macosx_10_9_x86_64``, are
+      compatible with a later one. Thanks to Chandan Kumar for the patch.
 
 
 0.4.4

@@ -154,6 +154,19 @@ class MarkersTestCase(DistlibTestCase):
                 marker = '"%s" %s implementation_version' % (other, reverse_op)
                 self.assertEqual(interpret(marker, context), expected, marker)
 
+    def test_extra_names_are_normalized(self):
+        cases = [
+            ('extra == "Foo_Bar"', 'foo-bar', True),
+            ('extra == "foo-bar"', 'Foo.Bar', True),
+            ('"foo.bar" == extra', 'FOO__bar', True),
+            ('extra != "Foo_Bar"', 'foo-bar', False),
+            ('extra == "foo-bar"', 'foobar', False),
+            ('extra == "foo" and os_name == "posix"', 'FOO', True),
+        ]
+        for marker, extra, expected in cases:
+            context = {'extra': extra, 'os_name': 'posix'}
+            self.assertEqual(interpret(marker, context), expected, (marker, extra))
+
     def test_interpret(self):
         sys_platform = sys.platform
         version = sys.version.split()[0]

@@ -933,12 +933,16 @@ class EggInfoDistribution(BaseInstalledDistribution):
                 zipf = zipimport.zipimporter(path)
                 fileobj = StringIO(zipf.get_data('EGG-INFO/PKG-INFO').decode('utf8'))
                 metadata = Metadata(fileobj=fileobj, scheme='legacy')
+                # either file may be missing without the other being ignored
                 try:
                     data = zipf.get_data('EGG-INFO/requires.txt')
-                    tl_data = zipf.get_data('EGG-INFO/top_level.txt').decode('utf-8')
                     requires = parse_requires_data(data.decode('utf-8'))
                 except IOError:
                     requires = None
+                try:
+                    tl_data = zipf.get_data('EGG-INFO/top_level.txt').decode('utf-8')
+                except IOError:
+                    pass
         elif path.endswith('.egg-info'):
             if os.path.isdir(path):
                 req_path = os.path.join(path, 'requires.txt')
@@ -1130,14 +1134,24 @@ class DependencyGraph(object):
     def repr_node(self, dist, level=1):
         """Prints only a subgraph"""
         output = [self._repr_dist(dist)]
-        for other, label in self.adjacency_list[dist]:
-            dist = self._repr_dist(other)
+        path = set([dist])
+        stack = [(dist, iter(self.adjacency_list[dist]))]
+        while stack:
+            node, edges = stack[-1]
+            try:
+                other, label = next(edges)
+            except StopIteration:
+                stack.pop()
+                path.remove(node)
+                continue
+            text = self._repr_dist(other)
             if label is not None:
-                dist = '%s [%s]' % (dist, label)
-            output.append('    ' * level + str(dist))
-            suboutput = self.repr_node(other, level + 1)
-            subs = suboutput.split('\n')
-            output.extend(subs[1:])
+                text = '%s [%s]' % (text, label)
+            output.append('    ' * (level + len(stack) - 1) + str(text))
+            # Show the edge closing a cycle, but don't follow it again.
+            if other not in path:
+                path.add(other)
+                stack.append((other, iter(self.adjacency_list[other])))
         return '\n'.join(output)
 
     def to_dot(self, f, skip_disconnected=True):

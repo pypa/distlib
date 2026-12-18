@@ -199,35 +199,27 @@ Classes
                 * The actual value of what didn't match (as obtained from the
                   file system).
 
-   .. method:: read_exports(filename=None)
+   .. method:: read_exports()
 
       Read exports information from a file.
 
       Normal access to a distribution's exports should be through its
       :attr:`exports` attribute. This method is called from there as needed.
-      If no filename is specified, the ``EXPORTS`` file in the ``.dist-info``
-      directory is read (it is expected to be present).
+      The ``EXPORTS`` file in the ``.dist-info`` directory is read.
 
-      :param filename: The filename to read from, or ``None`` to read from the
-                       default location.
-      :type filename: str
       :returns: The exports read from the file.
       :rtype: dict
 
-   .. method:: write_exports(exports, filename=None)
+   .. method:: write_exports(exports)
 
       Write exports information to a file.
 
-      If no filename is specified, the ``EXPORTS`` file in the ``.dist-info``
-      directory is written.
+      The ``EXPORTS`` file in the ``.dist-info`` directory is written.
 
       :param exports: A dictionary whose keys are categories and whose values
                       are dictionaries which contain :class:`~distlib.util.ExportEntry`
                       instances keyed on their name.
       :type exports: dict
-      :param filename: The filename to read from, or ``None`` to read from the
-                       default location.
-      :type filename: str
 
 .. class:: EggInfoDistribution
 
@@ -620,14 +612,14 @@ Classes
 
    Methods
 
-   .. method:: __init__(source_directory, target_directory, add_launchers=True, dry_run=False)
+   .. method:: __init__(source_dir, target_dir, add_launchers=True, dry_run=False)
 
       Initialise the instance with options that control its behaviour.
 
-      :param source_directory: Where to find scripts to install.
-      :type source_directory: str
-      :param target_directory: Where to install scripts to.
-      :type target_directory: str
+      :param source_dir: Where to find scripts to install.
+      :type source_dir: str
+      :param target_dir: Where to install scripts to.
+      :type target_dir: str
       :param add_launchers: If true, create executable launchers on Windows.
                             The executables are currently generated from the
                             following project:
@@ -644,7 +636,7 @@ Classes
       :param specification: A specification, which can take one of the
                             following forms:
 
-                            * A filename, relative to ``source_directory``,
+                            * A filename, relative to ``source_dir``,
                               such as ``foo.py`` or ``subdir/bar.py``.
 
                             * A reference to a callable, given in the form::
@@ -729,7 +721,7 @@ Classes
 Functions
 ^^^^^^^^^
 
-.. function:: enquote_executable(path)
+.. function:: enquote_executable(executable)
 
    Cover an executable path in quotes. This only applies quotes if the passed path
    contains any spaces. It's at least a little careful when doing the quoting - for
@@ -849,10 +841,10 @@ Classes
    distribution archives. The locator scans all subdirectories recursively,
    unless the ``recursive`` flag is set to ``False``.
 
-   .. method:: __init__(base_dir, **kwargs)
+   .. method:: __init__(path, **kwargs)
 
-      :param base_dir: The base directory to scan for distribution archives.
-      :type base_dir: str
+      :param path: The base directory to scan for distribution archives.
+      :type path: str
       :param  kwargs: Passed to base class constructor, apart from the
                       following keyword arguments:
 
@@ -951,7 +943,7 @@ Classes
       Initialise an instance with the locator to be used for locating
       distributions.
 
-   .. method:: find(requirement, metas_extras=None, prereleases=False)
+   .. method:: find(requirement, meta_extras=None, prereleases=False)
 
       Find all the distributions needed to fulfill ``requirement``.
 
@@ -1038,21 +1030,17 @@ Classes
    This class represents a package index which is compatible with PyPI, the
    Python Package Index. It allows you to register projects, upload source
    and binary distributions (with support for digital signatures), upload
-   documentation, verify signatures and get a list of hosts which are mirrors
-   for the index.
+   documentation and verify signatures.
 
    Methods:
 
-   .. method:: __init__(url=None, mirror_host=None)
+   .. method:: __init__(url=None)
 
    Initialise an instance, setting instance attributes named from the keyword
    arguments.
 
    :param url: The root URL for the index. If not specified, the URL for PyPI
                is used ('http://pypi.org/pypi').
-   :param mirror_host: The DNS name for a host which can be used to
-                       determine available mirror hosts for the index. If not
-                       specified, the value 'last.pypi.python.org' is used.
 
    .. method:: register(metadata)
 
@@ -1077,7 +1065,7 @@ Classes
                        should have at least the ``Name`` and ``Version``
                        fields set, and ideally as much metadata as possible
                        about this distribution.
-      :param file_name: The path to the file which is to be uploaded.
+      :param filename: The path to the file which is to be uploaded.
       :param signer: If specified, this needs to be a string identifying the
                      GnuPG private key which is to be used for signing the
                      distribution.
@@ -1145,11 +1133,11 @@ Classes
       Save the PyPI access configuration. You must have set ``username`` and
       ``password`` attributes before calling this method.
 
-   .. method:: search(query, operation=None)
+   .. method:: search(terms, operator=None)
 
       Search the index for distributions matching a search query.
 
-      :param query: The query, either as a string or a dictionary. If a string
+      :param terms: The query, either as a string or a dictionary. If a string
                     ``'foo'`` is passed, it will be treated equivalently to
                     passing the dictionary ``{'name': 'foo'}``. The dictionary
                     can have the following keys:
@@ -1173,11 +1161,11 @@ Classes
                     * docs_url (URL of the pythonhosted.org docs if they've
                       been supplied)
 
-      :param operation: If specified, it should be either ``'and'`` or
-                        ``'or'``. If not specified, ``'and'`` is assumed. This
-                        is only used if a passed dictionary has multiple keys.
-                        It determines whether the intersection or the union of
-                        matches is returned.
+      :param operator: If specified, it should be either ``'and'`` or
+                       ``'or'``. If not specified, ``'and'`` is assumed. This
+                       is only used if a passed dictionary has multiple keys.
+                       It determines whether the intersection or the union of
+                       matches is returned.
 
       :returns: A (possibly empty) list of the distributions matching the
                 query. Each entry in the list will be a dictionary with the
@@ -1421,16 +1409,16 @@ Classes
 
    This class represents wheels -- either existing wheels, or wheels to be built.
 
-   .. method:: __init__(spec)
+   .. method:: __init__(filename=None)
 
       Initialise an instance from a specification.
 
-      :param spec: This can either be a valid filename for a wheel (for when
-                   you want to work with an existing wheel), or just the
-                   ``name-version-buildver`` portion of a wheel's filename (for
-                   when you're going to build a wheel for a known version and
-                   build of a named project).
-      :type spec: str
+      :param filename: This can either be a valid filename for a wheel (for
+                       when you want to work with an existing wheel), or just
+                       the ``name-version-buildver`` portion of a wheel's
+                       filename (for when you're going to build a wheel for a
+                       known version and build of a named project).
+      :type filename: str
 
    .. method:: build(paths, tags=None, wheel_version=None)
 

@@ -562,7 +562,7 @@ class FileOperator(object):
     def write_binary_file(self, path, data):
         self.ensure_dir(os.path.dirname(path))
         if not self.dry_run:
-            if os.path.exists(path):
+            if os.path.lexists(path):
                 os.remove(path)
             with open(path, 'wb') as f:
                 f.write(data)
@@ -1104,7 +1104,7 @@ class EventMixin(object):
                        subscribers.
         """
         result = []
-        for subscriber in self.get_subscribers(event):
+        for subscriber in tuple(self.get_subscribers(event)):
             try:
                 value = subscriber(event, *args, **kwargs)
             except Exception:
@@ -1261,26 +1261,57 @@ class Sequencer(object):
 
 ARCHIVE_EXTENSIONS = ('.tar.gz', '.tar.bz2', '.tar', '.zip', '.tgz', '.tbz', '.whl')
 
+# The tarfile open mode of every format that unarchive() can read as a
+# tarball. 'zip' is not here: it is opened with ZipFile().
+_ARCHIVE_MODES = {'tgz': 'r:gz', 'tbz': 'r:bz2', 'tar': 'r'}
+
 
 def unarchive(archive_filename, dest_dir, format=None, check=True):
 
     # Symlinks seen so far in the archive, mapping the link's resolved path
-    # to its resolved target. Earlier members don't exist on disk while we
-    # check, so later member paths are resolved through this map lexically.
+    # to its target as given in the archive. Earlier members don't exist on
+    # disk while we check, so later member paths are resolved through this
+    # map. Targets are kept unresolved and followed each time, because a link
+    # added later can change where an earlier link points: with 'a -> x/b/../..'
+    # and then 'x/b -> .', 'a' ends up pointing at the parent of dest_dir.
     links = {}
 
-    def resolve(path):
-        cur = dest_dir
+    def resolve(path, depth=0):
         if not (path == dest_dir or path.startswith(dest_dir + os.sep)):
             return os.path.realpath(path)
-        for part in path[len(dest_dir):].split(os.sep):
+        cur = dest_dir
+        parts = path[len(dest_dir):].replace('/', os.sep).split(os.sep)
+
+        for part in parts:
             if part in ('', '.'):
                 continue
             if part == '..':
                 cur = os.path.dirname(cur)
             else:
-                cur = links.get(os.path.join(cur, part), os.path.join(cur, part))
+                cur = os.path.join(cur, part)
+                target = links.get(cur)
+                if target is not None:
+                    if depth >= 40:
+                        raise ValueError('too many levels of symbolic links: %r' % path)
+                    cur = resolve(os.path.join(os.path.dirname(cur), target), depth + 1)
+
         return os.path.realpath(cur)
+
+    def is_within(path, directory):
+        try:
+            relative = os.path.relpath(
+                os.path.normcase(os.path.abspath(path)),
+                os.path.normcase(os.path.abspath(directory))
+            )
+            return (
+                relative == os.curdir or
+                (
+                    relative != os.pardir and
+                    not relative.startswith(os.pardir + os.sep)
+                )
+            )
+        except ValueError:
+            return False
 
     def check_path(path, base=None):
         if not isinstance(path, text_type):
@@ -1288,7 +1319,7 @@ def unarchive(archive_filename, dest_dir, format=None, check=True):
         if base is None:
             base = dest_dir
         p = resolve(os.path.join(base, path))
-        if not (p == dest_dir or p.startswith(dest_dir + os.sep)):
+        if not is_within(p, dest_dir):
             raise ValueError('path outside destination: %r' % p)
         return p
 
@@ -1307,7 +1338,17 @@ def unarchive(archive_filename, dest_dir, format=None, check=True):
             return
         name = member.name.rstrip('/')
         parent = check_path(os.path.dirname(name) or '.')
-        links[os.path.join(parent, os.path.basename(name))] = check_path(member.linkname, base=parent)
+        linkname = member.linkname
+        if not isinstance(linkname, text_type):
+            linkname = linkname.decode('utf-8')
+        check_path(linkname, base=parent)
+        links[os.path.join(parent, os.path.basename(name))] = linkname
+
+    def check_links():
+        # Links added later can change where earlier ones point, so check
+        # every link again once all of them are known.
+        for path in list(links):
+            check_path(links[path], base=os.path.dirname(path))
 
     dest_dir = os.path.realpath(dest_dir)
     archive = None
@@ -1316,13 +1357,10 @@ def unarchive(archive_filename, dest_dir, format=None, check=True):
             format = 'zip'
         elif archive_filename.endswith(('.tar.gz', '.tgz')):
             format = 'tgz'
-            mode = 'r:gz'
         elif archive_filename.endswith(('.tar.bz2', '.tbz')):
             format = 'tbz'
-            mode = 'r:bz2'
         elif archive_filename.endswith('.tar'):
             format = 'tar'
-            mode = 'r'
         else:  # pragma: no cover
             raise ValueError('Unknown format for %r' % archive_filename)
     try:
@@ -1333,11 +1371,15 @@ def unarchive(archive_filename, dest_dir, format=None, check=True):
                 for name in names:
                     check_path(name)
         else:
+            mode = _ARCHIVE_MODES.get(format)
+            if mode is None:
+                raise ValueError('Unknown format for %r' % archive_filename)
             archive = tarfile.open(archive_filename, mode)
             if check:
                 for member in archive.getmembers():
                     check_path(member.name)
                     check_link(member)
+                check_links()
         if format != 'zip' and sys.version_info[0] < 3:
             # See Python issue 17153. If the dest path contains Unicode,
             # tarfile extraction fails on Python 2.x if a member path name
@@ -1422,6 +1464,8 @@ class Progress(object):
     def stop(self):
         if self.max is not None:
             self.update(self.max)
+        elif self.started is not None and not self.done:
+            self.update(self.cur)
         self.done = True
 
     @property
@@ -1430,7 +1474,7 @@ class Progress(object):
 
     @property
     def percentage(self):
-        if self.done:
+        if self.done or self.max == self.min:
             result = '100 %'
         elif self.max is None:
             result = ' ?? %'
@@ -1487,6 +1531,7 @@ class Progress(object):
 RICH_GLOB = re.compile(r'\{([^}]*)\}')
 _CHECK_RECURSIVE_GLOB = re.compile(r'[^/\\,{]\*\*|\*\*[^/\\,}]')
 _CHECK_MISMATCH_SET = re.compile(r'^[^{]*\}|\{[^}]*$')
+_GLOB_MAGIC = re.compile(r'[*?[]')
 
 
 def iglob(path_glob):
@@ -1522,10 +1567,12 @@ def _iglob(path_glob):
                 # we support both
                 radical = radical.lstrip('/')
                 radical = radical.lstrip('\\')
-            for path, dir, files in os.walk(prefix):
-                path = os.path.normpath(path)
-                for fn in _iglob(os.path.join(path, radical)):
-                    yield fn
+            # the directories before ** may have wildcards, as in src/*/**
+            for base in std_iglob(prefix) if _GLOB_MAGIC.search(prefix) else (prefix, ):
+                for path, dir, files in os.walk(base):
+                    path = os.path.normpath(path)
+                    for fn in _iglob(os.path.join(path, radical)):
+                        yield fn
 
 
 if ssl:
@@ -1543,6 +1590,10 @@ if ssl:
         # noinspection PyPropertyAccess
         def connect(self):
             sock = socket.create_connection((self.host, self.port), self.timeout)
+            # When tunnelling through a proxy, self.host is the proxy: the
+            # certificate has to be checked against the host at the other end
+            # of the tunnel.
+            server_host = getattr(self, '_tunnel_host', None) or self.host
             if getattr(self, '_tunnel_host', False):
                 self.sock = sock
                 self._tunnel()
@@ -1557,13 +1608,13 @@ if ssl:
                 context.verify_mode = ssl.CERT_REQUIRED
                 context.load_verify_locations(cafile=self.ca_certs)
                 if getattr(ssl, 'HAS_SNI', False):
-                    kwargs['server_hostname'] = self.host
+                    kwargs['server_hostname'] = server_host
 
             self.sock = context.wrap_socket(sock, **kwargs)
             if self.ca_certs and self.check_domain:
                 try:
-                    match_hostname(self.sock.getpeercert(), self.host)
-                    logger.debug('Host verified: %s', self.host)
+                    match_hostname(self.sock.getpeercert(), server_host)
+                    logger.debug('Host verified: %s', server_host)
                 except CertificateError:  # pragma: no cover
                     self.sock.shutdown(socket.SHUT_RDWR)
                     self.sock.close()
@@ -1923,8 +1974,10 @@ class PyPIRCFile(object):
                         # HTTPS) URL
                         if (server == 'pypi' and repository in (self.DEFAULT_REPOSITORY, 'pypi')):
                             result['repository'] = self.DEFAULT_REPOSITORY
-                        elif (result['server'] != repository and result['repository'] != repository):
-                            result = {}
+                            return result
+                        if (result['server'] == repository or result['repository'] == repository):
+                            return result
+                        result = {}
             elif 'server-login' in sections:
                 # old format
                 server = 'server-login'

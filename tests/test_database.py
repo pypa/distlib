@@ -15,6 +15,7 @@ import re
 import shutil
 import sys
 import tempfile
+import zipfile
 
 from compat import unittest
 
@@ -650,6 +651,21 @@ class TestDatabase(LoggingCatcher, FakeDistsMixin, DistlibTestCase):
         dist = EggInfoDistribution(egginfo)
         self.assertEqual(dist.modules, ['widget', 'widget_sub'])
 
+    def test_zipped_egg_with_one_of_requires_and_top_level(self):
+        pkg_info = 'Metadata-Version: 1.1\nName: widget\nVersion: 1.2.3\n\n'
+        expected = {
+            'EGG-INFO/requires.txt': ('bar>=1\n', ['bar (>=1)'], []),
+            'EGG-INFO/top_level.txt': ('widget\n', [], ['widget']),
+        }
+        for name, (content, requires, modules) in expected.items():
+            egg = os.path.join(self.fake_dists_path, 'widget-%s.egg' % len(requires))
+            with zipfile.ZipFile(egg, 'w') as zf:
+                zf.writestr('EGG-INFO/PKG-INFO', pkg_info)
+                zf.writestr(name, content)
+            dist = EggInfoDistribution(egg)
+            self.assertEqual(dist.metadata.run_requires, requires)
+            self.assertEqual(dist.modules, modules)
+
 
 class DataFilesTestCase(GlobTestCaseBase):
 
@@ -1084,6 +1100,28 @@ class DepGraphTestCase(LoggingCatcher, DistlibTestCase):
             matches.append(match.groups())
 
         self.checkLists(matches, expected)
+
+    def test_repr_cycle(self):
+        from distlib.database import make_dist
+
+        root = make_dist('root', '1.0')
+        middle = make_dist('middle', '1.0')
+        shared = make_dist('shared', '1.0')
+        graph = make_graph([root, middle, shared])
+        graph.add_edge(root, middle)
+        graph.add_edge(root, shared)
+        graph.add_edge(middle, shared)
+        graph.add_edge(shared, root, 'root (>=1.0)')
+
+        # Show the edge closing the cycle on both paths to shared.
+        expected = ('root 1.0\n'
+                    '    middle 1.0\n'
+                    '        shared 1.0\n'
+                    '            root 1.0 [root (>=1.0)]\n'
+                    '    shared 1.0\n'
+                    '        root 1.0 [root (>=1.0)]')
+        self.assertEqual(graph.repr_node(root), expected)
+        self.assertIn(expected, repr(graph))
 
     @requires_zlib
     def test_repr(self):

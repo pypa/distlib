@@ -1056,6 +1056,8 @@ class AggregatingLocator(Locator):
                     else:
                         found = False
                         for k in d:
+                            if k in ('urls', 'digests'):
+                                continue
                             if self.matcher.match(k):
                                 found = True
                                 break
