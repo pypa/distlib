@@ -758,18 +758,16 @@ Classes
       for the running interpreter. Set the sequence before the first lookup,
       since locators cache project results.
 
-      To use tags from the separately installed ``packaging`` library for a
-      local wheelhouse, convert its tag objects to tuples.
+      For example, to consider only wheels matching a specific tag in a
+      local directory, supply that tag as a tuple. This replaces the
+      default tags.
 
       .. code-block:: python
 
          from distlib.locators import DirectoryLocator
-         from packaging.tags import sys_tags
 
          locator = DirectoryLocator("/path/to/wheelhouse")
-         locator.wheel_tags = [
-             (tag.interpreter, tag.abi, tag.platform) for tag in sys_tags()
-         ]
+         locator.wheel_tags = [("cp313", "cp313", "macosx_14_0_arm64")]
          distribution = locator.locate("numpy")
 
       For :class:`DirectoryLocator` and :class:`SimpleScrapingLocator`,
