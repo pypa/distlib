@@ -45,7 +45,7 @@ IDENTIFIER = re.compile(r'^([\w\.-]+)\s*')
 VERSION_IDENTIFIER = re.compile(r'^([\w\.*+!-]+)\s*')
 UNICODE_VERSION_IDENTIFIER = re.compile(VERSION_IDENTIFIER.pattern, re.UNICODE)
 COMPARE_OP = re.compile(r'^(<=?|>=?|={2,3}|[~!]=)\s*')
-MARKER_OP = re.compile(r'^((<=?)|(>=?)|={2,3}|[~!]=|in|not\s+in)\s*')
+MARKER_OP = re.compile(r'^((<=?)|(>=?)|={2,3}|[~!]=|in|not[ \t]+in)\s*')
 OR = re.compile(r'^or\b\s*')
 AND = re.compile(r'^and\b\s*')
 NON_SPACE = re.compile(r'(\S+)\s*')
@@ -110,7 +110,9 @@ def parse_marker(marker_string):
                 m = MARKER_OP.match(remaining)
                 if not m:
                     break
-                op = m.groups()[0]
+                op = m.group(1)
+                if op.startswith('not'):
+                    op = 'not in'
                 remaining = remaining[m.end():]
                 rhs, remaining = marker_var(remaining)
                 lhs = {'op': op, 'lhs': lhs, 'rhs': rhs}
