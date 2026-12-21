@@ -21,6 +21,7 @@ from .compat import string_types
 from .util import in_venv, normalize_name, parse_marker
 from .version import LegacyVersion as LV
 from .version import NormalizedVersion as NV
+from .version import UnsupportedVersionError
 
 __all__ = ['interpret']
 
@@ -43,7 +44,10 @@ def _get_versions(s):
 
 
 def _match_compatible(lhs, rhs):
-    version, constraint = NV(str(lhs)), NV(str(rhs))
+    try:
+        version, constraint = NV(str(lhs)), NV(str(rhs))
+    except UnsupportedVersionError:
+        raise SyntaxError('invalid version in ~= comparison: %s, %s' % (lhs, rhs))
     prefix = constraint._release_clause[:-1]
     release = version._release_clause + (0, ) * len(prefix)
     return (version >= constraint and version._parts[0] == constraint._parts[0] and release[:len(prefix)] == prefix)
