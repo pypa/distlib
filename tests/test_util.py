@@ -1433,6 +1433,9 @@ class GlobTestCase(GlobTestCaseBase):
                 r = parse_requirement('a [%s]' % e)
                 validate(r, ('a', None, [e], 'a', None))
 
+    def test_parse_requirement_invalid_url(self):
+        self.assertRaises(SyntaxError, parse_requirement, 'demo @ https://[::1/pkg.zip')
+
     def test_parse_epoch_requirement(self):
         cases = (
             ('a == 1!1.0', [('==', '1!1.0')]),
