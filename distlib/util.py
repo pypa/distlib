@@ -106,18 +106,12 @@ def parse_marker(marker_string):
             remaining = remaining[1:].lstrip()
         else:
             lhs, remaining = marker_var(remaining)
-            while remaining:
-                m = MARKER_OP.match(remaining)
-                if not m:
-                    break
-                op = m.groups()[0]
-                remaining = remaining[m.end():]
-                rhs, remaining = marker_var(remaining)
-                lhs = {'op': op, 'lhs': lhs, 'rhs': rhs}
-            if not isinstance(lhs, dict):
-                # A variable or a string alone is not a marker expression.
+            m = MARKER_OP.match(remaining)
+            if not m:
                 raise SyntaxError('expected a comparison: %s' % lhs)
-            result = lhs
+            op = m.group(1)
+            rhs, remaining = marker_var(remaining[m.end():])
+            result = {'op': op, 'lhs': lhs, 'rhs': rhs}
         return result, remaining
 
     def marker_and(remaining):
