@@ -1382,6 +1382,12 @@ class GlobTestCase(GlobTestCaseBase):
         for pattern in invalids:
             self.assertRaises(ValueError, iglob, pattern)
 
+    def test_parse_requirement_trailing_comma_before_marker(self):
+        r = parse_requirement('demo>=1, <2, ; python_version >= "3.9"')
+        self.assertEqual(r.constraints, [('>=', '1'), ('<', '2')])
+        self.assertEqual(r.marker, parse_requirement('demo; python_version >= "3.9"').marker)
+        self.assertRaises(SyntaxError, parse_requirement, 'demo>=1,,; python_version >= "3.9"')
+
     def test_parse_requirement(self):
         # Empty requirements
         for empty in ('', '#this should be ignored'):
