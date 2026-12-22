@@ -223,7 +223,7 @@ def parse_requirement(req):
                         ver_remaining = ver_remaining[1:].lstrip()
                         # Some packages have a trailing comma which would break things
                         # See issue #148
-                        if not ver_remaining:
+                        if not ver_remaining or ver_remaining[0] == ';':
                             break
                         m = COMPARE_OP.match(ver_remaining)
                         if not m:
