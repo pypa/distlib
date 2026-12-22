@@ -27,6 +27,11 @@ class MarkersTestCase(DistlibTestCase):
             self.assertRaises(SyntaxError, interpret, marker)
             self.assertRaises(SyntaxError, parse_requirement, 'demo; ' + marker)
 
+    def test_chained_comparison(self):
+        marker = 'os_name == "posix" == "posix"'
+        self.assertRaises(SyntaxError, interpret, marker)
+        self.assertRaises(SyntaxError, parse_requirement, 'demo; ' + marker)
+
     def test_nested_parentheses(self):
         marker = '((python_version >= "3.6") and os_name == "posix")'
         self.assertTrue(interpret(marker, {'python_version': '3.13', 'os_name': 'posix'}))
