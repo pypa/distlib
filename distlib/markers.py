@@ -120,7 +120,7 @@ class Evaluator(object):
                 result = _match_wildcard(lhs, rhs)
                 return result if op == '==' else not result
             if ((_is_version_marker(elhs) or _is_version_marker(erhs)) and
-                    op in ('<', '<=', '>', '>=', '===', '==', '!=', '~=')):
+                    op in ('<', '<=', '>', '>=', '==', '!=', '~=')):
                 lhs = LV(lhs)
                 rhs = LV(rhs)
             elif _is_version_marker(elhs) and op in ('in', 'not in'):
