@@ -121,6 +121,24 @@ class MarkersTestCase(DistlibTestCase):
             variable = marker.split()[0]
             self.assertEqual(interpret(marker, {variable: version}), expected, (marker, version))
 
+    def test_arbitrary_equality_is_string_comparison(self):
+        # PEP 508: === compares strings, unlike == which compares versions.
+        cases = [
+            ('python_version === "3.11"', '3.11', True),
+            ('python_version === "3.11"', '3.11.0', False),
+            ('python_version === "3.11.0"', '3.11', False),
+            ('"3.11" === python_version', '3.11.0', False),
+            ('python_full_version === "3.11.0a1+"', '3.11.0a1+', True),
+            # ... but ASCII case is ignored.
+            ('python_full_version === "3.11.0RC1"', '3.11.0rc1', True),
+            ('python_full_version === "3.11.0rc1"', '3.11.0RC1', True),
+            ('"3.11.0RC1" === python_full_version', '3.11.0rc1', True),
+            ('python_full_version === "3.11.0RC1"', '3.11.0rc2', False),
+        ]
+        for marker, version, expected in cases:
+            variable = 'python_full_version' if 'full' in marker else 'python_version'
+            self.assertEqual(interpret(marker, {variable: version}), expected, (marker, version))
+
     def test_variable_or_string_alone_is_not_a_marker(self):
         for marker in ('python_version', "'a'", '(python_version)',
                        'python_version and os_name == "posix"',
