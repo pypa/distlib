@@ -129,6 +129,11 @@ class MarkersTestCase(DistlibTestCase):
             ('python_version === "3.11.0"', '3.11', False),
             ('"3.11" === python_version', '3.11.0', False),
             ('python_full_version === "3.11.0a1+"', '3.11.0a1+', True),
+            # ... but ASCII case is ignored.
+            ('python_full_version === "3.11.0RC1"', '3.11.0rc1', True),
+            ('python_full_version === "3.11.0rc1"', '3.11.0RC1', True),
+            ('"3.11.0RC1" === python_full_version', '3.11.0rc1', True),
+            ('python_full_version === "3.11.0RC1"', '3.11.0rc2', False),
         ]
         for marker, version, expected in cases:
             variable = 'python_full_version' if 'full' in marker else 'python_version'

@@ -57,6 +57,14 @@ def _match_wildcard(lhs, rhs):
     return version._parts[0] == prefix._parts[0] and release[:len(clause)] == clause
 
 
+def _match_arbitrary(lhs, rhs):
+    """Arbitrary equality (``===``): string comparison, ignoring ASCII case."""
+    if isinstance(lhs, string_types) and isinstance(rhs, string_types):
+        lhs = ''.join(chr(ord(c) + 32) if 'A' <= c <= 'Z' else c for c in lhs)
+        rhs = ''.join(chr(ord(c) + 32) if 'A' <= c <= 'Z' else c for c in rhs)
+    return lhs == rhs
+
+
 def _is_wildcard(marker, op, other):
     """True for ``python_version == "3.13.*"`` (or ``!=``), where ``other`` is the evaluated literal."""
     if not (_is_version_marker(marker) and op in ('==', '!=') and other.endswith('.*')):
@@ -75,7 +83,7 @@ class Evaluator(object):
 
     operations = {
         '==': lambda x, y: x == y,
-        '===': lambda x, y: x == y,
+        '===': _match_arbitrary,
         '~=': _match_compatible,
         '!=': lambda x, y: x != y,
         '<': lambda x, y: x < y,
