@@ -758,6 +758,9 @@ class Metadata(object):
         if key in self.SYNTAX_VALIDATORS:
             pattern, exclusions = self.SYNTAX_VALIDATORS[key]
             if (scheme or self.scheme) not in exclusions:
+                if not isinstance(value, string_types):
+                    raise MetadataInvalidError("'%s' is an invalid value for "
+                                               "the '%s' property" % (value, key))
                 m = pattern.match(value)
                 if not m:
                     raise MetadataInvalidError("'%s' is an invalid value for "
@@ -912,6 +915,8 @@ class Metadata(object):
             self._data.update(value)
 
     def _validate_mapping(self, mapping, scheme):
+        if not isinstance(mapping, dict):
+            raise MetadataInvalidError('Metadata mapping must be a dict')
         if mapping.get('metadata_version') != self.METADATA_VERSION:
             raise MetadataUnrecognizedVersionError()
         missing = []
