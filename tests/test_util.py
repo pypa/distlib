@@ -28,8 +28,8 @@ from distlib import DistlibException
 from distlib.compat import cache_from_source
 from distlib.util import (get_export_entry, ExportEntry, resolve, get_cache_base, path_to_cache_dir, zip_dir,
                           parse_credentials, ensure_slash, split_filename, EventMixin, Sequencer, unarchive, Progress,
-                          iglob, RICH_GLOB, parse_requirement, get_extras, Configurator, read_exports, write_exports,
-                          FileOperator, is_string_sequence, get_package_data, convert_path, PyPIRCFile)
+                          iglob, RICH_GLOB, parse_marker, parse_requirement, get_extras, Configurator, read_exports,
+                          write_exports, FileOperator, is_string_sequence, get_package_data, convert_path, PyPIRCFile)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 IN_GITHUB_WORKFLOW = in_github_workflow()
@@ -1432,6 +1432,11 @@ class GlobTestCase(GlobTestCaseBase):
             for e in ('*', ':*:', ':meta:', '-', '-abc'):
                 r = parse_requirement('a [%s]' % e)
                 validate(r, ('a', None, [e], 'a', None))
+
+    def test_deeply_nested_marker_parentheses(self):
+        marker = '(' * 500
+        self.assertRaises(SyntaxError, parse_marker, marker)
+        self.assertRaises(SyntaxError, parse_requirement, 'demo; ' + marker)
 
     def test_parse_epoch_requirement(self):
         cases = (
