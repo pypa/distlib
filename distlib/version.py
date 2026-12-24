@@ -27,6 +27,26 @@ class UnsupportedVersionError(ValueError):
     pass
 
 
+def _parse_int(text):
+    """Parse a decimal version component.
+
+    ``int()`` rejects strings longer than ``sys.get_int_max_str_digits()``
+    (4300 by default) with a plain ``ValueError``, which escapes callers
+    that only handle ``UnsupportedVersionError`` -- including
+    ``VersionScheme.is_valid_version()``. Strip leading zeroes first, so a
+    long run of them still parses, and report a component that is genuinely
+    too large as an unsupported version instead.
+    """
+    text = text.lstrip('0')
+    if not text:
+        return 0
+    try:
+        return int(text)
+    except ValueError:
+        raise UnsupportedVersionError(
+            'Version component has too many digits: %s...' % text[:20])
+
+
 class Version(object):
     def __init__(self, s):
         self._string = s = s.strip()
@@ -191,7 +211,7 @@ def _pep_440_key(s, match=None, release=None):
     if m is None:
         raise UnsupportedVersionError('Not a valid version: %s' % s)
     groups = m.groups()
-    nums = release if release is not None else tuple(map(int, groups[1].split('.')))
+    nums = release if release is not None else tuple(map(_parse_int, groups[1].split('.')))
     # Strip trailing-zero release segments (keeping at least one component) in a
     # single pass. Slicing one element off at a time rebuilt the whole tuple on
     # every iteration, which is O(n^2) for a version with many trailing zeros and
@@ -204,7 +224,7 @@ def _pep_440_key(s, match=None, release=None):
     if not groups[0]:
         epoch = 0
     else:
-        epoch = int(groups[0][:-1])
+        epoch = _parse_int(groups[0][:-1])
     pre = groups[4:6]
     post = groups[7:9]
     dev = groups[10:12]
@@ -217,21 +237,21 @@ def _pep_440_key(s, match=None, release=None):
         if pre[1] is None:
             pre = letter, 0
         else:
-            pre = letter, int(pre[1])
+            pre = letter, _parse_int(pre[1])
     if post == (None, None):
         post = ()
     else:
         if post[1] is None:
             post = 'post', 0
         else:
-            post = 'post', int(post[1])
+            post = 'post', _parse_int(post[1])
     if dev == (None, None):
         dev = ()
     else:
         if dev[1] is None:
             dev = 'dev', 0
         else:
-            dev = 'dev', int(dev[1])
+            dev = 'dev', _parse_int(dev[1])
     if local is None:
         local = ()
     else:
@@ -241,7 +261,7 @@ def _pep_440_key(s, match=None, release=None):
             # comparing them directly, but encode a tuple which ensures
             # correct sorting
             if part.isdigit():
-                part = (1, int(part))
+                part = (1, _parse_int(part))
             else:
                 part = (0, part)
             parts.append(part)
@@ -287,7 +307,7 @@ class NormalizedVersion(Version):
         m = PEP440_VERSION_RE.match(s)
         if not m:
             raise UnsupportedVersionError('Not a valid version: %s' % s)
-        release = tuple(map(int, m.groups()[1].split('.')))
+        release = tuple(map(_parse_int, m.groups()[1].split('.')))
         result = _normalized_key(s, match=m, release=release)
         # _normalized_key loses trailing zeroes in the release
         # clause, since that's needed to ensure that X.Y == X.Y.0 == X.Y.0.0
@@ -324,12 +344,12 @@ def _match_release_prefix(version, constraint, epoch=None):
     v = PEP440_VERSION_RE.match(str(version).strip())
     if c is None or v is None or c.group(4) or c.group(7) or c.group(10) or c.group(13):
         return _match_prefix(version, constraint)
-    c_epoch = int(c.group(1)[:-1]) if c.group(1) else 0
+    c_epoch = _parse_int(c.group(1)[:-1]) if c.group(1) else 0
     if epoch is not None:
         c_epoch = epoch
-    v_epoch = int(v.group(1)[:-1]) if v.group(1) else 0
-    c_release = tuple(map(int, c.group(2).split('.')))
-    v_release = tuple(map(int, v.group(2).split('.')))
+    v_epoch = _parse_int(v.group(1)[:-1]) if v.group(1) else 0
+    c_release = tuple(map(_parse_int, c.group(2).split('.')))
+    v_release = tuple(map(_parse_int, v.group(2).split('.')))
     v_release += (0,) * (len(c_release) - len(v_release))
     return c_epoch == v_epoch and v_release[:len(c_release)] == c_release
 
@@ -469,7 +489,10 @@ def _suggest_semantic_version(s):
         suffix = result
     else:
         prefix = m.groups()[0].split('.')
-        prefix = [int(i) for i in prefix]
+        try:
+            prefix = [_parse_int(i) for i in prefix]
+        except UnsupportedVersionError:
+            return None
         while len(prefix) < 3:
             prefix.append(0)
         if len(prefix) == 3:
@@ -712,13 +735,13 @@ def _semantic_key(s):
     if not m:
         raise UnsupportedVersionError(s)
     groups = m.groups()
-    major, minor, patch = [int(i) for i in groups[:3]]
+    major, minor, patch = [_parse_int(i) for i in groups[:3]]
     # Numeric prerelease identifiers compare numerically, below nonnumeric ones.
     # An absent prerelease sorts above either kind of identifier.
     if groups[3] is None:
         pre = ((2,),)
     else:
-        pre = tuple((0, int(p)) if p.isdigit() else (1, p)
+        pre = tuple((0, _parse_int(p)) if p.isdigit() else (1, p)
                     for p in groups[3][1:].split('.'))
     build = make_tuple(groups[5], '*')
     return (major, minor, patch), pre, build
