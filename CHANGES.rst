@@ -85,6 +85,15 @@ Released: Not yet.
     - Fix ``Wheel.update()`` version bumping for PEP 440 local and hyphenated
       versions. Thanks to Kaushik for the patch.
 
+- version
+
+    - Raise ``UnsupportedVersionError`` for a version component with more
+      digits than ``sys.get_int_max_str_digits()`` allows, instead of letting
+      the plain ``ValueError`` from ``int()`` escape
+      ``VersionScheme.is_valid_version()`` and other callers which only
+      handle ``UnsupportedVersionError``. A long run of leading zeroes still
+      parses. Thanks to Mike McClintock for the patch.
+
 - docs
 
     - Use the real parameter names in the API reference, for ``ScriptMaker``,

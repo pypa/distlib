@@ -247,6 +247,29 @@ class VersionTestCase(DistlibTestCase):
     def test_huge_version(self):
         self.assertEqual(str(NV('1980.0')), '1980.0')
 
+    def test_version_component_beyond_int_max_str_digits(self):
+        # int() rejects digit strings longer than
+        # sys.get_int_max_str_digits() with a plain ValueError. That must
+        # not escape as anything other than UnsupportedVersionError, which
+        # is all is_valid_version() and other callers handle.
+        if not hasattr(sys, 'get_int_max_str_digits'):
+            self.skipTest('no int_max_str_digits limit')
+        big = '9' * (sys.get_int_max_str_digits() + 1)
+        for version in (big + '!1.0', big + '.0', '1.' + big, '1.0a' + big,
+                        '1.0.post' + big, '1.0.dev' + big, '1.0+' + big):
+            self.assertRaises(UnsupportedVersionError, NV, version)
+            self.assertFalse(get_scheme('normalized').is_valid_version(version))
+        for version in (big + '.0.0', '1.0.0-' + big):
+            self.assertRaises(UnsupportedVersionError, SV, version)
+            self.assertFalse(get_scheme('semantic').is_valid_version(version))
+        self.assertIsNone(_suggest_semantic_version(big + '.0'))
+        self.assertIsNone(_suggest_normalized_version(big + '.0'))
+        # A long run of leading zeroes is still a small number.
+        zeroes = '0' * (sys.get_int_max_str_digits() + 1)
+        self.assertEqual(NV(zeroes + '1.0'), NV('1.0'))
+        self.assertEqual(NV('1.0a' + zeroes + '1'), NV('1.0a1'))
+        self.assertEqual(SV(zeroes + '1.0.0'), SV('1.0.0'))
+
     def test_comparison(self):
         comparison_doctest_string = r"""
         >>> NV('1.2.0') == '1.2'
