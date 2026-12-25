@@ -59,6 +59,10 @@ class UtilTestCase(DistlibTestCase):
         self.check_entry(get_export_entry('foo=foo.bar:main [a]'), 'foo', 'foo.bar', 'main', ['a'])
         # See issue #127 - allow hyphens
         self.check_entry(get_export_entry('foo=foo.bar:main [with-foo]'), 'foo', 'foo.bar', 'main', ['with-foo'])
+        self.check_entry(get_export_entry('foo=foo.bar:main [a, with-foo]'), 'foo', 'foo.bar', 'main',
+                         ['a', 'with-foo'])
+        self.check_entry(get_export_entry('foo=foo.bar:main [with-foo,with-bar=b]'), 'foo', 'foo.bar', 'main',
+                         ['with-foo', 'with-bar=b'])
         self.check_entry(get_export_entry('foo=foo.bar:main [ a ]'), 'foo', 'foo.bar', 'main', ['a'])
         self.check_entry(get_export_entry('foo=foo.bar:main [a=b, c=d,e, f=g]'), 'foo', 'foo.bar', 'main',
                          ['a=b', 'c=d', 'e', 'f=g'])
