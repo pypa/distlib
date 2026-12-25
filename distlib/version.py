@@ -698,15 +698,16 @@ def is_semver(s):
 
 
 def _semantic_key(s):
-    def make_tuple(s, absent):
-        if s is None:
-            result = (absent,)
-        else:
-            parts = s[1:].split('.')
-            # We can't compare ints and strings on Python 3, so fudge it
-            # by zero-filling numeric values so simulate a numeric comparison
-            result = tuple([p.zfill(8) if p.isdigit() else p for p in parts])
-        return result
+    def build_identifier_key(part):
+        if not part.isdigit():
+            return part, 0, ''
+        digits = part.lstrip('0') or '0'
+        width = 8
+        if len(digits) <= width:
+            return digits.zfill(width), 0, ''
+        # Keep the existing text ordering for short fields. Put longer numbers
+        # just after the largest padded field and sort by length before value.
+        return '9' * width, len(digits), digits
 
     m = is_semver(s)
     if not m:
@@ -720,7 +721,7 @@ def _semantic_key(s):
     else:
         pre = tuple((0, int(p)) if p.isdigit() else (1, p)
                     for p in groups[3][1:].split('.'))
-    build = make_tuple(groups[5], '*')
+    build = tuple(build_identifier_key(p) for p in groups[5][1:].split('.')) if groups[5] else ()
     return (major, minor, patch), pre, build
 
 
