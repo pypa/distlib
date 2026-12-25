@@ -942,6 +942,26 @@ class SemanticVersionTestCase(DistlibTestCase):
             self.assertTrue(first.is_prerelease)
             self.assertLess(second, SV('1.0.0'))
 
+    def test_numeric_build_identifiers(self):
+        # Distlib uses build metadata to break otherwise equal versions.
+        # Numeric fields must still be ordered numerically above eight digits.
+        cases = (
+            ('99999999', '100000000'),
+            ('999999999', '1000000000'),
+            ('99999999999999999999', '100000000000000000000'),
+        )
+        for smaller, larger in cases:
+            first = SV('1.0.0+build.' + smaller)
+            second = SV('1.0.0+build.' + larger)
+            self.assertLess(first, second)
+            self.assertTrue(SM('demo (<' + str(second) + ')').match(first))
+
+    def test_build_identifier_compatibility(self):
+        self.assertLess(SV('1.0.0'), SV('1.0.0+build.2'))
+        self.assertEqual(SV('1.0.0+build.002'), SV('1.0.0+build.2'))
+        self.assertLess(SV('1.0.0+build.0001a'), SV('1.0.0+build.12345678'))
+        self.assertLess(SV('1.0.0+build.1alpha'), SV('1.0.0+build.2alpha'))
+
     def test_basic(self):
         bad = [
             'a',
