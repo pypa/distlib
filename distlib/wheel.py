@@ -507,6 +507,31 @@ class Wheel(object):
         #
         return arcname.endswith(('/', '/RECORD.jws'))
 
+    def _check_entry(self, zf, zinfo, row):
+        """
+        Check an archive entry against its row in RECORD, and return the hash
+        algorithm and the digest. Apart from RECORD itself, every file must be
+        listed there with its hash, using sha256 or better. See:
+
+        https://packaging.python.org/en/latest/specifications/binary-distribution-format/
+        """
+        arcname = zinfo.filename
+        if not row:
+            raise DistlibException('not listed in RECORD: %s' % arcname)
+        if row[2] and str(zinfo.file_size) != row[2]:
+            raise DistlibException('size mismatch for %s' % arcname)
+        kind, _, value = row[1].partition('=')
+        if not value:
+            raise DistlibException('no hash in RECORD for %s' % arcname)
+        if kind.lower() in ('md5', 'sha1'):
+            raise DistlibException('insecure hash algorithm %r in RECORD for %s' % (kind, arcname))
+        with zf.open(zinfo) as bf:
+            data = bf.read()
+        _, digest = self.get_hash(data, kind)
+        if digest != value:
+            raise DistlibException('digest mismatch for %s' % arcname)
+        return kind, digest
+
     def install(self, paths, maker, **kwargs):
         """
         Install a wheel to the specified paths. If kwarg ``warner`` is
@@ -588,20 +613,9 @@ class Wheel(object):
                         u_arcname = arcname
                     else:
                         u_arcname = arcname.decode('utf-8')
-                    if self.skip_entry(u_arcname):
+                    if self.skip_entry(u_arcname) or u_arcname == record_name:
                         continue
-                    row = records[u_arcname]
-                    if row[2] and str(zinfo.file_size) != row[2]:
-                        raise DistlibException('size mismatch for '
-                                               '%s' % u_arcname)
-                    if row[1]:
-                        kind, value = row[1].split('=', 1)
-                        with zf.open(arcname) as bf:
-                            data = bf.read()
-                        _, digest = self.get_hash(data, kind)
-                        if digest != value:
-                            raise DistlibException('digest mismatch for '
-                                                   '%s' % arcname)
+                    kind, digest = self._check_entry(zf, zinfo, records.get(u_arcname))
 
                     if lib_only and u_arcname.startswith((info_pfx, data_pfx)):
                         logger.debug('lib_only: skipping %s', u_arcname)
@@ -614,7 +628,7 @@ class Wheel(object):
                         cp = convert_path(rp)
                     else:
                         # meant for site-packages.
-                        if u_arcname in (wheel_metadata_name, record_name):
+                        if u_arcname == wheel_metadata_name:
                             continue
                         base = libdir
                         cp = convert_path(u_arcname)
@@ -634,7 +648,7 @@ class Wheel(object):
                             os.chmod(outfile, (zinfo.external_attr >> 16) & 0x1FF)
                         outfiles.append(outfile)
                         # Double check the digest of the written file
-                        if not dry_run and row[1]:
+                        if not dry_run:
                             with open(outfile, 'rb') as bf:
                                 data = bf.read()
                                 _, newdigest = self.get_hash(data, kind)
@@ -885,20 +899,9 @@ class Wheel(object):
                     raise DistlibException('invalid entry in '
                                            'wheel: %r' % u_arcname)
 
-                if self.skip_entry(u_arcname):
+                if self.skip_entry(u_arcname) or u_arcname == record_name:
                     continue
-                row = records[u_arcname]
-                if row[2] and str(zinfo.file_size) != row[2]:
-                    raise DistlibException('size mismatch for '
-                                           '%s' % u_arcname)
-                if row[1]:
-                    kind, value = row[1].split('=', 1)
-                    with zf.open(arcname) as bf:
-                        data = bf.read()
-                    _, digest = self.get_hash(data, kind)
-                    if digest != value:
-                        raise DistlibException('digest mismatch for '
-                                               '%s' % arcname)
+                self._check_entry(zf, zinfo, records.get(u_arcname))
 
     def update(self, modifier, dest_dir=None, **kwargs):
         """

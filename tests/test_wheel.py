@@ -617,6 +617,59 @@ class WheelTestCase(DistlibTestCase):
         w = Wheel(fn)
         self.assertRaises(DistlibException, w.verify)
 
+    def test_record_hashes_are_required(self):
+        # Every file apart from RECORD must be listed there with its hash,
+        # and md5 and sha1 are not permitted.
+        workdir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, workdir)
+        fn = os.path.join(workdir, 'demo-1.0-py2.py3-none-any.whl')
+        info_dir = 'demo-1.0.dist-info'
+        files = [
+            ('demo.py', b'x = 1\n'),
+            (info_dir + '/METADATA', b'Metadata-Version: 2.1\nName: demo\nVersion: 1.0\n'),
+            (info_dir + '/WHEEL', b'Wheel-Version: 1.0\nGenerator: t\nRoot-Is-Purelib: true\nTag: py2.py3-none-any\n'),
+        ]
+
+        def build(demo_row):
+            w = Wheel(fn)
+            rows = ['%s,%s=%s,' % ((name,) + w.get_hash(data, 'sha256')) for name, data in files[1:]]
+            rows.extend(demo_row)
+            rows.append('%s/RECORD,,' % info_dir)
+            with ZipFile(fn, 'w') as zf:
+                for name, data in files:
+                    zf.writestr(name, data)
+                zf.writestr(info_dir + '/RECORD', '\n'.join(rows) + '\n')
+            return w
+
+        def install(w):
+            dstdir = tempfile.mkdtemp(dir=workdir)
+            paths = {'prefix': dstdir}
+            for key in ('purelib', 'platlib', 'headers', 'scripts', 'data'):
+                paths[key] = os.path.join(dstdir, key)
+            w.install(paths, ScriptMaker(None, None))
+            return os.path.join(paths['purelib'], 'demo.py')
+
+        def row(kind):
+            return ['demo.py,%s=%s,' % Wheel(fn).get_hash(files[0][1], kind)]
+
+        for kind in ('sha256', 'sha512'):
+            w = build(row(kind))
+            w.verify()
+            self.assertTrue(os.path.exists(install(w)))
+        for demo_row, message in (
+            ([], 'not listed'),
+            (['demo.py,,'], 'no hash'),
+            (['demo.py,sha256=,'], 'no hash'),
+            (row('md5'), 'insecure hash'),
+            (row('sha1'), 'insecure hash'),
+            (['demo.py,sha256=AAAA,'], 'digest mismatch'),
+        ):
+            w = build(demo_row)
+            for method in (w.verify, lambda: install(w)):
+                with self.assertRaises(DistlibException) as cm:
+                    method()
+                self.assertIn(message, str(cm.exception))
+
     def wheel_modifier_nop(self, path_map):
         return False
 
