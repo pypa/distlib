@@ -38,6 +38,7 @@ Thanks to:
 - Patrice Gauthier
 - Yannick Gingras
 - Filip Gruszczyński
+- guobingke
 - Walker Hale IV
 - Alexandre Hamelin
 - harbinresearcher

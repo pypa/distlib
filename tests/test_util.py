@@ -392,6 +392,18 @@ class UtilTestCase(DistlibTestCase):
              ('check', )])
         self.assertIn(actual, expected)
 
+    def test_sequencer_shared_predecessor(self):
+        seq = Sequencer()
+        edges = (('B', 'A'), ('A', 'F'), ('A', 'D'), ('D', 'C'), ('C', 'F'))
+        for pred, succ in edges:
+            seq.add(pred, succ)
+        seq.add('A', 'other')
+
+        steps = list(seq.get_steps('F'))
+        self.assertEqual(sorted(steps), ['A', 'B', 'C', 'D', 'F'])
+        for pred, succ in edges:
+            self.assertLess(steps.index(pred), steps.index(succ))
+
     def test_sequencer_cycle(self):
         seq = Sequencer()
         seq.add('A', 'B')
@@ -400,6 +412,7 @@ class UtilTestCase(DistlibTestCase):
         self.assertEqual(list(seq.get_steps('D')), ['A', 'B', 'C', 'D'])
         seq.add('C', 'A')
         self.assertEqual(list(seq.get_steps('D')), ['C', 'A', 'B', 'D'])
+        self.assertEqual(list(seq.get_steps('C')), ['A', 'B', 'C'])
         self.assertFalse(seq.is_step('E'))
         self.assertRaises(ValueError, seq.get_steps, 'E')
         seq.add_node('E')

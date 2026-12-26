@@ -1168,6 +1168,32 @@ class Sequencer(object):
     def get_steps(self, final):
         if not self.is_step(final):
             raise ValueError('Unknown: %r' % final)
+        # Count only successors needed for this final step.
+        remaining = {final: 0}
+        todo = [final]
+        while todo:
+            for pred in self._preds.get(todo.pop(), ()):
+                if pred not in remaining:
+                    remaining[pred] = 0
+                    todo.append(pred)
+                remaining[pred] += 1
+
+        # Work backwards, scheduling a predecessor only after all its
+        # successors, even when they are at different depths.
+        ready = deque(step for step in remaining if not remaining[step])
+        result = []
+        while ready:
+            step = ready.popleft()
+            result.append(step)
+            for pred in self._preds.get(step, ()):
+                remaining[pred] -= 1
+                if not remaining[pred]:
+                    ready.append(pred)
+        if len(result) == len(remaining):
+            return reversed(result)
+        return self._get_steps_with_cycles(final)
+
+    def _get_steps_with_cycles(self, final):
         result = []
         todo = []
         seen = set()
