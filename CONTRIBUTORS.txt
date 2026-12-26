@@ -67,6 +67,7 @@ Thanks to:
 - Paul Moore
 - Michael Mulich
 - Louis Munro
+- Salaheddine Naslouby
 - Gaël Pasgrimaud
 - George Peristerakis
 - Mathieu Perreault
