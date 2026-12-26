@@ -924,6 +924,21 @@ class ProgressTestCase(DistlibTestCase):
             bar.stop()
             self.assertEqual(bar.percentage, '100 %')
 
+    def test_stopped_empty_progress_range_reports_elapsed(self):
+        now = 0
+        self.addCleanup(setattr, time, 'time', time.time)
+        time.time = lambda: now
+        bar = Progress(minval=10, maxval=10).start()
+        now = 2
+        bar.stop()
+        self.assertEqual(bar.percentage, '100 %')
+        self.assertEqual(bar.ETA, 'Done: 00:00:02')
+
+    def test_stopped_unknown_maximum_without_elapsed_shows_zero(self):
+        bar = Progress(maxval=None).start()
+        bar.stop()
+        self.assertEqual(bar.ETA, 'Done: 00:00:00')
+
     # Of late, the speed tests keep failing on Windows
     @unittest.skipIf(IN_GITHUB_WORKFLOW, 'Test disabled on some environments due to performance')
     def test_basic(self):

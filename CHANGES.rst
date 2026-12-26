@@ -48,6 +48,11 @@ Released: Not yet.
 
 - util
 
+    - Report the elapsed time for a completed progress bar whose range is
+      empty, instead of ``??:??:??``, since ``format_duration()`` treated
+      ``cur == min`` as unknown even when the progress was done. Thanks to
+      QianEric for the patch.
+
     - Remove a dangling symbolic link before writing to its path with
       ``FileOperator.write_binary_file()``, instead of following it and
       writing the data to the link's target. Thanks to QianEric for the patch.
