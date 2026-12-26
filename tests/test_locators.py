@@ -608,6 +608,17 @@ class LocatorTestCase(DistlibTestCase):
             actual = decoder(data)
             self.assertEqual(actual, payload)
 
+    def test_plain_response_limit(self):
+        # The size cap must also apply to unencoded index responses, which
+        # never pass through the decompression cap.
+        locator = SimpleScrapingLocator('https://pypi.org/simple/')
+        locator.decode_size_limit = 25000
+        payload = b'A' * (locator.decode_size_limit + 1)
+        with self.assertRaises(DistlibException):
+            locator._read_response(io.BytesIO(payload))
+        payload = payload[:-1]  # at limit
+        self.assertEqual(locator._read_response(io.BytesIO(payload)), payload)
+
 
 if __name__ == '__main__':  # pragma: no cover
     import logging

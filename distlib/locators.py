@@ -610,6 +610,24 @@ class SimpleScrapingLocator(Locator):
                                    '%d bytes' % limit)
         return produced
 
+    def _read_response(self, resp):
+        # Read at most one byte past the limit so an oversize plain (or
+        # still-compressed) index response cannot exhaust memory before
+        # the decompression cap in _decompress() ever runs.
+        limit = self.decode_size_limit
+        chunks = []
+        remaining = limit + 1
+        while remaining > 0:
+            chunk = resp.read(min(65536, remaining))
+            if not chunk:
+                break
+            chunks.append(chunk)
+            remaining -= len(chunk)
+        data = b''.join(chunks)
+        if len(data) > limit:
+            raise DistlibException('Index response exceeds %d bytes' % limit)
+        return data
+
     def __init__(self, url, timeout=None, num_workers=10, **kwargs):
         """
         Initialise an instance.
@@ -809,7 +827,7 @@ class SimpleScrapingLocator(Locator):
                     content_type = headers.get('Content-Type', '')
                     if HTML_CONTENT_TYPE.match(content_type):
                         final_url = resp.geturl()
-                        data = resp.read()
+                        data = self._read_response(resp)
                         encoding = headers.get('Content-Encoding')
                         if encoding:
                             decoder = self.decoders[encoding]  # fail if not found
