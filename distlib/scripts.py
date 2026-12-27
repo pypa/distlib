@@ -50,6 +50,15 @@ if __name__ == '__main__':
     sys.exit(%(func)s())
 '''
 
+MODULE_SCRIPT_TEMPLATE = r'''# -*- coding: utf-8 -*-
+import re
+import runpy
+import sys
+if __name__ == '__main__':
+    sys.argv[0] = re.sub(r'(-script\.pyw|\.exe)?$', '', sys.argv[0])
+    runpy.run_module(%(module)r, run_name='__main__', alter_sys=True)
+'''
+
 # Pre-fetch the contents of all executable wrapper stubs.
 # This is to address https://github.com/pypa/pip/issues/12666.
 # When updating pip, we rename the old pip in place before installing the
@@ -96,6 +105,7 @@ class ScriptMaker(object):
     specifications.
     """
     script_template = SCRIPT_TEMPLATE
+    module_script_template = MODULE_SCRIPT_TEMPLATE
 
     executable = None  # for shebangs
 
@@ -251,6 +261,8 @@ class ScriptMaker(object):
         return shebang
 
     def _get_script_text(self, entry):
+        if entry.suffix is None:
+            return self.module_script_template % dict(module=entry.prefix)
         return self.script_template % dict(
             module=entry.prefix, import_name=entry.suffix.split('.')[0], func=entry.suffix)
 

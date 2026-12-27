@@ -426,6 +426,19 @@ class ScriptTestCase(DistlibTestCase):
             self.assertIn(b'frozenset(', stderr)
             self.assertEqual(p.returncode, 1)
 
+    def test_module_script_run(self):
+        files = self.maker.make('testmod = json.tool')
+        self.assertEqual(len(files), 2)
+        p = subprocess.Popen(
+            [sys.executable, files[0]],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )
+        stdout, stderr = p.communicate(b'{"a":1}')
+        self.assertEqual(p.returncode, 0, stderr)
+        self.assertIn(b'"a": 1', stdout)
+
     @unittest.skipUnless(os.name == 'posix', 'Test only valid for POSIX')
     def test_mode(self):
         # save test runner's original umask and ensure default 022
