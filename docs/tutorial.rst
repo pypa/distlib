@@ -1281,6 +1281,13 @@ with double quotes. You can use the :func:`enquote_executable` function for this
    The :func:`~distlib.scripts.enquote_executable` function was an internal function
    ``_enquote_executable`` in earlier versions.
 
+.. note::
+   On Windows, avoid the character sequence ``#!`` in the interpreter path.
+   A native launcher can mistake it for the start of the shebang and exit
+   before running the script, even if the path is quoted. If this happens
+   in a virtual environment, recreate it in a path without ``#!`` and
+   reinstall the scripts.
+
 For relocatable .exe files under Windows, you can specify the location of the python
 executable relative to the script by putting *<launcher_dir>* as the beginning of the
 executable path.  Since windows places *python.exe* in the root install directory and
