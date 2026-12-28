@@ -7,7 +7,6 @@
 
 import gzip
 from io import BytesIO
-import ipaddress
 import json
 import logging
 import os
@@ -720,19 +719,13 @@ class SimpleScrapingLocator(Locator):
                 self._update_version_data(self.result, info)
         return info
 
-    @staticmethod
-    def _parse_ip_literal(host):
+    @classmethod
+    def _parse_ip_literal(cls, host):
         if not host:
             return None
         host = host.rstrip('.').lower().split('%', 1)[0]
         if ':' in host:
-            try:
-                result = ipaddress.ip_address(host)
-            except ValueError:
-                return None
-            if result.ipv4_mapped is not None:
-                result = result.ipv4_mapped
-            return result
+            return cls._parse_ipv6_literal(host)
         parts = host.split('.')
         if not 1 <= len(parts) <= 4:
             return None
@@ -762,7 +755,57 @@ class SimpleScrapingLocator(Locator):
         result = values[-1]
         for index, value in enumerate(values[:-1]):
             result += value << (8 * (3 - index))
-        return ipaddress.IPv4Address(result)
+        return (4, result)
+
+    @classmethod
+    def _parse_ipv6_literal(cls, host):
+        if host.count('::') > 1:
+            return None
+        if '.' in host:
+            head, sep, tail = host.rpartition(':')
+            parsed = cls._parse_ip_literal(tail)
+            if parsed is None or parsed[0] != 4:
+                return None
+            host = head + ':%x:%x' % (parsed[1] >> 16,
+                                      parsed[1] & 0xffff)
+        if '::' in host:
+            left, right = host.split('::', 1)
+            left_parts = left.split(':') if left else []
+            right_parts = right.split(':') if right else []
+            missing = 8 - len(left_parts) - len(right_parts)
+            if missing < 1:
+                return None
+            parts = left_parts + ['0'] * missing + right_parts
+        else:
+            parts = host.split(':')
+            if len(parts) != 8:
+                return None
+        result = 0
+        for part in parts:
+            if not 1 <= len(part) <= 4:
+                return None
+            if not all(c in '0123456789abcdef' for c in part):
+                return None
+            result = (result << 16) + int(part, 16)
+        if result >> 32 == 0xffff:
+            return (4, result & 0xffffffff)
+        return (6, result)
+
+    @staticmethod
+    def _is_non_public_ipv4(value):
+        first = value >> 24
+        second = (value >> 16) & 0xff
+        third = (value >> 8) & 0xff
+        return (first in (0, 10, 127) or first >= 224 or
+                (first == 100 and 64 <= second <= 127) or
+                (first == 169 and second == 254) or
+                (first == 172 and 16 <= second <= 31) or
+                (first == 192 and second == 168) or
+                (first == 192 and second == 0 and third in (0, 2)) or
+                (first == 192 and second == 88 and third == 99) or
+                (first == 198 and second in (18, 19)) or
+                (first == 198 and second == 51 and third == 100) or
+                (first == 203 and second == 0 and third == 113))
 
     @classmethod
     def _is_non_public_host(cls, host):
@@ -771,18 +814,22 @@ class SimpleScrapingLocator(Locator):
         normalized = host.rstrip('.').lower()
         if normalized == 'localhost' or normalized.endswith('.localhost'):
             return True
-        address = cls._parse_ip_literal(host)
-        if address is None:
+        parsed = cls._parse_ip_literal(host)
+        if parsed is None:
             return False
-        if isinstance(address, ipaddress.IPv6Address):
-            embedded = []
-            if address.sixtofour is not None:
-                embedded.append(address.sixtofour)
-            if address.teredo is not None:
-                embedded.extend(address.teredo)
-            if any(cls._is_non_public_host(str(item)) for item in embedded):
-                return True
-        return not address.is_global or address.is_multicast
+        family, value = parsed
+        if family == 4:
+            return cls._is_non_public_ipv4(value)
+        if value >> 125 != 1:
+            return True
+        if value >> 112 == 0x2002:
+            return cls._is_non_public_ipv4((value >> 80) & 0xffffffff)
+        if value >> 96 == 0x20010000:
+            return cls._is_non_public_ipv4((value >> 64) & 0xffffffff)
+        return (value >> 96 == 0x20010db8 or
+                value >> 108 == 0x3fff0 or
+                value >> 80 == 0x200100020000 or
+                value >> 100 in (0x2001001, 0x2001002))
 
     @classmethod
     def _normalized_host(cls, host):
@@ -790,7 +837,7 @@ class SimpleScrapingLocator(Locator):
             return ''
         address = cls._parse_ip_literal(host)
         if address is not None:
-            return str(address)
+            return '%d:%d' % address
         return host.rstrip('.').lower()
 
     def _should_queue(self, link, referrer, rel):
