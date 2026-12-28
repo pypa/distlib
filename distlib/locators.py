@@ -819,8 +819,8 @@ class SimpleScrapingLocator(Locator):
             else:
                 if self._is_non_public_host(host):
                     trusted = {
-                        self._normalized_host(urlparse(self.base_url).hostname),
-                        self._normalized_host(urlparse(referrer).hostname),
+                        self._normalized_host(urlparse(url).hostname)
+                        for url in (self.base_url, referrer)
                     }
                     result = self._normalized_host(host) in trusted
                 else:
