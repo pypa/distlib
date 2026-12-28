@@ -7,6 +7,7 @@
 
 import gzip
 from io import BytesIO
+import ipaddress
 import json
 import logging
 import os
