@@ -128,6 +128,54 @@ class LocatorTestCase(DistlibTestCase):
         result = locator.get_project(NAME)
         self.assertEqual(result, expected)
 
+    def test_should_queue_non_public_hosts(self):
+        locator = SimpleScrapingLocator('https://index.example.com/simple/')
+        referrer = 'https://index.example.com/simple/project/'
+        blocked = [
+            'http://localhost/admin',
+            'http://sub.localhost/admin',
+            'http://localhost./admin',
+            'http://127.0.0.1/admin',
+            'http://127.1/admin',
+            'http://2130706433/admin',
+            'http://0x7f000001/admin',
+            'http://0177.0.0.1/admin',
+            'http://[::1]/admin',
+            'http://[::ffff:127.0.0.1]/admin',
+            'http://169.254.169.254/latest/meta-data/',
+            'http://10.0.0.1/admin',
+            'http://172.16.0.1/admin',
+            'http://192.168.1.1/admin',
+            'http://0.0.0.0/admin',
+            'http://[fd00::1]/admin',
+            'http://[fe80::1]/admin',
+            'http://example.com@127.0.0.1/admin',
+        ]
+        for rel in ('homepage', 'download'):
+            for link in blocked:
+                with self.subTest(link=link, rel=rel):
+                    self.assertFalse(locator._should_queue(link, referrer, rel))
+        allowed = [
+            'https://example.com/project/',
+            'https://8.8.8.8/project/',
+            'https://[2606:4700:4700::1111]/project/',
+        ]
+        for link in allowed:
+            with self.subTest(link=link):
+                self.assertTrue(locator._should_queue(link, referrer, 'homepage'))
+
+    def test_should_queue_private_index_same_host(self):
+        locator = SimpleScrapingLocator('http://192.168.1.10:8000/simple/')
+        referrer = 'http://192.168.1.10:8000/simple/project/'
+        self.assertTrue(locator._should_queue(
+            'http://192.168.1.10:8000/project/', referrer, 'homepage'))
+        self.assertFalse(locator._should_queue(
+            'http://192.168.1.11/project/', referrer, 'homepage'))
+        locator = SimpleScrapingLocator('http://127.0.0.1:8000/simple/')
+        referrer = 'http://127.0.0.1:8000/simple/project/'
+        self.assertTrue(locator._should_queue(
+            'http://2130706433:8000/project/', referrer, 'download'))
+
     def test_dir(self):
         d = os.path.join(HERE, 'fake_archives')
         locator = DirectoryLocator(d)
