@@ -153,16 +153,16 @@ class LocatorTestCase(DistlibTestCase):
         ]
         for rel in ('homepage', 'download'):
             for link in blocked:
-                with self.subTest(link=link, rel=rel):
-                    self.assertFalse(locator._should_queue(link, referrer, rel))
+                self.assertFalse(
+                    locator._should_queue(link, referrer, rel), link)
         allowed = [
             'https://example.com/project/',
             'https://8.8.8.8/project/',
             'https://[2606:4700:4700::1111]/project/',
         ]
         for link in allowed:
-            with self.subTest(link=link):
-                self.assertTrue(locator._should_queue(link, referrer, 'homepage'))
+            self.assertTrue(
+                locator._should_queue(link, referrer, 'homepage'), link)
 
     def test_should_queue_private_index_same_host(self):
         locator = SimpleScrapingLocator('http://192.168.1.10:8000/simple/')
