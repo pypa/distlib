@@ -720,6 +720,79 @@ class SimpleScrapingLocator(Locator):
                 self._update_version_data(self.result, info)
         return info
 
+    @staticmethod
+    def _parse_ip_literal(host):
+        if not host:
+            return None
+        host = host.rstrip('.').lower().split('%', 1)[0]
+        if ':' in host:
+            try:
+                result = ipaddress.ip_address(host)
+            except ValueError:
+                return None
+            if result.ipv4_mapped is not None:
+                result = result.ipv4_mapped
+            return result
+        parts = host.split('.')
+        if not 1 <= len(parts) <= 4:
+            return None
+        values = []
+        for part in parts:
+            if not part:
+                return None
+            try:
+                if part.lower().startswith('0x'):
+                    value = int(part, 16)
+                elif len(part) > 1 and part[0] == '0' and part.isdigit():
+                    if all(c in '01234567' for c in part):
+                        value = int(part, 8)
+                    else:
+                        value = int(part, 10)
+                elif part.isdigit():
+                    value = int(part, 10)
+                else:
+                    return None
+            except ValueError:
+                return None
+            values.append(value)
+        if any(value > 255 for value in values[:-1]):
+            return None
+        if values[-1] >= 256 ** (5 - len(values)):
+            return None
+        result = values[-1]
+        for index, value in enumerate(values[:-1]):
+            result += value << (8 * (3 - index))
+        return ipaddress.IPv4Address(result)
+
+    @classmethod
+    def _is_non_public_host(cls, host):
+        if not host:
+            return False
+        normalized = host.rstrip('.').lower()
+        if normalized == 'localhost' or normalized.endswith('.localhost'):
+            return True
+        address = cls._parse_ip_literal(host)
+        if address is None:
+            return False
+        if isinstance(address, ipaddress.IPv6Address):
+            embedded = []
+            if address.sixtofour is not None:
+                embedded.append(address.sixtofour)
+            if address.teredo is not None:
+                embedded.extend(address.teredo)
+            if any(cls._is_non_public_host(str(item)) for item in embedded):
+                return True
+        return not address.is_global or address.is_multicast
+
+    @classmethod
+    def _normalized_host(cls, host):
+        if not host:
+            return ''
+        address = cls._parse_ip_literal(host)
+        if address is not None:
+            return str(address)
+        return host.rstrip('.').lower()
+
     def _should_queue(self, link, referrer, rel):
         """
         Determine whether a link URL from a referring page and with a
@@ -739,11 +812,19 @@ class SimpleScrapingLocator(Locator):
         elif self._is_platform_dependent(link):
             result = False
         else:
-            host = netloc.split(':', 1)[0]
-            if host.lower() == 'localhost':
+            try:
+                host = urlparse(link).hostname
+            except ValueError:
                 result = False
             else:
-                result = True
+                if self._is_non_public_host(host):
+                    trusted = {
+                        self._normalized_host(urlparse(self.base_url).hostname),
+                        self._normalized_host(urlparse(referrer).hostname),
+                    }
+                    result = self._normalized_host(host) in trusted
+                else:
+                    result = True
         logger.debug('should_queue: %s (%s) from %s -> %s', link, rel, referrer, result)
         return result
 
