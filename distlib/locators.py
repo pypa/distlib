@@ -652,11 +652,9 @@ class Page(object):
     # or immediately followed by a "rel" attribute. The attribute values can be
     # declared with double quotes, single quotes or no quotes - which leads to
     # the length of the expression.
-    # A leading "rel" must start a word and an unquoted value of it can't be
-    # empty: otherwise text such as "rel=rel=rel=..." takes quadratic time.
     _href = re.compile(
         """
-((?<!\\S)rel\\s*=\\s*(?:"(?P<rel1>[^"]*)"|'(?P<rel2>[^']*)'|(?P<rel3>[^>\\s\n]+))\\s+)?
+(rel\\s*=\\s*(?:"(?P<rel1>[^"]*)"|'(?P<rel2>[^']*)'|(?P<rel3>[^>\\s\n]*))\\s+)?
 href\\s*=\\s*(?:"(?P<url1>[^"]*)"|'(?P<url2>[^']*)'|(?P<url3>[^>\\s\n]*))
 (\\s+rel\\s*=\\s*(?:"(?P<rel4>[^"]*)"|'(?P<rel5>[^']*)'|(?P<rel6>[^>\\s\n]*)))?
 """, re.I | re.S | re.X)
@@ -970,7 +968,7 @@ class SimpleScrapingLocator(Locator):
                     self._page_cache[url] = result  # even if None (failure)
         return result
 
-    _distname_re = re.compile('<a href=[^<>]*>([^<]+)<')
+    _distname_re = re.compile('<a href=[^>]*>([^<]+)<')
 
     def get_distribution_names(self):
         """

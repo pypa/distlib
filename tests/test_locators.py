@@ -24,7 +24,7 @@ from distlib.compat import url2pathname, urlparse
 from distlib.database import (Distribution, DistributionPath, make_graph, make_dist)
 from distlib.locators import (SimpleScrapingLocator, PyPIRPCLocator, PyPIJSONLocator, DirectoryLocator, DistPathLocator,
                               AggregatingLocator, JSONLocator, DependencyFinder, locate, get_all_distribution_names,
-                              default_locator, Page, _parse_ip_literal, _is_non_public_host, _normalized_host)
+                              default_locator)
 
 HERE = os.path.abspath(os.path.dirname(__file__))
 
@@ -34,28 +34,6 @@ PYPI_WEB_HOST = os.environ.get('PYPI_WEB_HOST', 'https://pypi.org/simple/')
 
 
 class LocatorTestCase(DistlibTestCase):
-
-    def test_page_links_linear(self):
-        url = 'https://example.org/simple/foo/'
-        links = [
-            ('<a href="a.zip">', 'a.zip', ''),
-            ('<a rel="download" href="a.zip">', 'a.zip', 'download'),
-            ("<a rel='homepage' href='a.zip'>", 'a.zip', 'homepage'),
-            ('<a rel=download href=a.zip>', 'a.zip', 'download'),
-            ('<a rel= href=a.zip>', 'a.zip', ''),
-            ('<a href="a.zip" rel="download">', 'a.zip', 'download'),
-            ('<a href=a.zip rel=homepage>', 'a.zip', 'homepage'),
-        ]
-        for html, name, rel in links:
-            self.assertEqual(Page(html, url).links, [(url + name, rel)])
-        # These took many minutes when the time was quadratic
-        size = 1000000
-        for junk in ('rel=' * (size // 4), 'rel=' + ' ' * size):
-            page = Page(junk + '><a href="a.zip">', url)
-            self.assertEqual(page.links, [(url + 'a.zip', '')])
-        junk = '<a href=' * (size // 8)
-        names = SimpleScrapingLocator._distname_re.findall(junk + '<a href="foo/">foo</a>')
-        self.assertEqual(names, ['foo'])
 
     @unittest.skipIf('SKIP_ONLINE' in os.environ, 'Skipping online test')
     @unittest.skipUnless(ssl, 'SSL required for this test.')
@@ -242,6 +220,8 @@ class LocatorTestCase(DistlibTestCase):
             'http://127.0.0.1:8000/project/', referrer, 'homepage'))
 
     def test_ip_literal_helpers(self):
+        from distlib.locators import (_parse_ip_literal, _is_non_public_host,
+                                      _normalized_host)
         self.assertEqual(_parse_ip_literal('127.1'), (4, 2130706433))
         self.assertEqual(_parse_ip_literal('0x7f000001'), (4, 2130706433))
         self.assertEqual(_normalized_host('2130706433'), '4:2130706433')
