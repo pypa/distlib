@@ -775,6 +775,30 @@ class UtilTestCase(DistlibTestCase):
         data = get_package_data(name='config', version='0.3.5')
         self.assertFalse(data)
 
+    @unittest.skipIf(os.name != 'posix', 'Test is only valid for POSIX')
+    def test_pypirc_mode(self):
+        workdir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, workdir)
+        fn = os.path.join(workdir, '.pypirc')
+        self.addCleanup(os.umask, os.umask(0o022))
+
+        def mode():
+            return os.stat(fn).st_mode & 0o777
+
+        # A new file is private, whatever the umask allows
+        PyPIRCFile(fn).update('fred', 'a-long-first-password')
+        self.assertEqual(mode(), 0o600)
+        # Rewriting replaces the whole content
+        PyPIRCFile(fn).update('fred', 'short')
+        with open(fn) as f:
+            data = f.read()
+        self.assertIn('short', data)
+        self.assertNotIn('first', data)
+        # A mode chosen by the user is kept
+        os.chmod(fn, 0o640)
+        PyPIRCFile(fn).update('fred', 'other')
+        self.assertEqual(mode(), 0o640)
+
     def test_zip_dir(self):
         d = os.path.join(HERE, 'foofoo')
         data = zip_dir(d)

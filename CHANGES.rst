@@ -76,6 +76,9 @@ Released: Not yet.
     - Update elapsed time when stopping progress with an unknown maximum.
       Thanks to shdra06 for the patch.
 
+    - Ensure that ~/.pypirc, if created, has 0o600 permissions. Thanks to
+      F1 Security Team HLML for the patch.
+
 - wheel
 
     - Check only the directory segments of a ``Wheel.update()`` entry for

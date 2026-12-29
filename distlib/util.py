@@ -2003,7 +2003,10 @@ class PyPIRCFile(object):
             config.add_section('pypi')
         config.set('pypi', 'username', username)
         config.set('pypi', 'password', password)
-        with open(fn, 'w') as f:
+        # The file holds a password: create it readable by its owner only, as
+        # distutils does. The mode of an existing file is left alone.
+        flags = os.O_CREAT | os.O_WRONLY | os.O_TRUNC
+        with os.fdopen(os.open(fn, flags, 0o600), 'w') as f:
             config.write(f)
 
 
