@@ -30,6 +30,11 @@ Released: Not yet.
       ``Manifest.clear()``, so that it finds the files instead of reporting that
       none of them match. Thanks to QianEric for the patch.
 
+- locators
+
+    - Harden regexes which were causing quadratic time processing on malformed pages.
+      Thanks to F1 Security Team HLML for the patch.
+
 - markers
 
     - Compare the names in ``extra`` markers in their normalized form, as PEP 685
