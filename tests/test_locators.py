@@ -24,7 +24,7 @@ from distlib.compat import url2pathname, urlparse
 from distlib.database import (Distribution, DistributionPath, make_graph, make_dist)
 from distlib.locators import (SimpleScrapingLocator, PyPIRPCLocator, PyPIJSONLocator, DirectoryLocator, DistPathLocator,
                               AggregatingLocator, JSONLocator, DependencyFinder, locate, get_all_distribution_names,
-                              default_locator)
+                              default_locator, _parse_ip_literal, _is_non_public_host, _normalized_host)
 
 HERE = os.path.abspath(os.path.dirname(__file__))
 
@@ -150,6 +150,26 @@ class LocatorTestCase(DistlibTestCase):
             'http://[fd00::1]/admin',
             'http://[fe80::1]/admin',
             'http://example.com@127.0.0.1/admin',
+            'http://LOCALHOST/admin',
+            'http://100.64.0.1/admin',
+            'http://192.0.0.1/admin',
+            'http://192.0.2.1/admin',
+            'http://192.88.99.1/admin',
+            'http://198.18.0.1/admin',
+            'http://198.19.0.1/admin',
+            'http://198.51.100.1/admin',
+            'http://203.0.113.1/admin',
+            'http://224.0.0.1/admin',
+            'http://240.0.0.1/admin',
+            'http://[2001:db8::1]/admin',
+            'http://[3fff::1]/admin',
+            'http://[2001:2::1]/admin',
+            'http://[2001:10::1]/admin',
+            'http://[2001:20::1]/admin',
+            'http://[2002:7f00:1::]/admin',
+            'http://[2001:0:7f00:1::]/admin',
+            'http://[fe80::1%25eth0]/admin',
+            'http://[1::2::3]/admin',
         ]
         for rel in ('homepage', 'download'):
             for link in blocked:
@@ -159,6 +179,23 @@ class LocatorTestCase(DistlibTestCase):
             'https://example.com/project/',
             'https://8.8.8.8/project/',
             'https://[2606:4700:4700::1111]/project/',
+            'https://100.63.0.1/project/',
+            'https://100.128.0.1/project/',
+            'https://172.15.0.1/project/',
+            'https://172.32.0.1/project/',
+            'https://192.169.0.1/project/',
+            'https://192.0.1.1/project/',
+            'https://192.88.98.1/project/',
+            'https://198.20.0.1/project/',
+            'https://198.51.101.1/project/',
+            'https://203.0.114.1/project/',
+            'https://223.255.255.1/project/',
+            'https://169.253.0.1/project/',
+            'https://09.0.0.1/project/',
+            'https://[2002:808:808::]/project/',
+            'https://[2001:0:808:808::]/project/',
+            'https://[2606:4700:4700:0:0:0:0:1111]/project/',
+            'https://[::ffff:8.8.8.8]/project/',
         ]
         for link in allowed:
             self.assertTrue(
@@ -175,6 +212,26 @@ class LocatorTestCase(DistlibTestCase):
         referrer = 'http://127.0.0.1:8000/simple/project/'
         self.assertTrue(locator._should_queue(
             'http://2130706433:8000/project/', referrer, 'download'))
+        locator = SimpleScrapingLocator('http://localhost:8000/simple/')
+        referrer = 'http://localhost:8000/simple/project/'
+        self.assertTrue(locator._should_queue(
+            'http://localhost:8000/project/', referrer, 'homepage'))
+        self.assertFalse(locator._should_queue(
+            'http://127.0.0.1:8000/project/', referrer, 'homepage'))
+
+    def test_ip_literal_helpers(self):
+        self.assertEqual(_parse_ip_literal('127.1'), (4, 2130706433))
+        self.assertEqual(_parse_ip_literal('0x7f000001'), (4, 2130706433))
+        self.assertEqual(_normalized_host('2130706433'), '4:2130706433')
+        self.assertEqual(_normalized_host('EXAMPLE.com.'), 'example.com')
+        for host in (None, '', 'example.com', '1.2.3.4.5', '1..2',
+                     '256.1.1.1', '4294967296', '0xzz', '1::2::3',
+                     '::ffff:999.1.1.1', '::ffff:example.com',
+                     '1:2:3:4:5:6:7::8', '1:2:3', '12345::', 'gggg::'):
+            self.assertIsNone(_parse_ip_literal(host), host)
+            self.assertFalse(_is_non_public_host(host), host)
+        self.assertEqual(_normalized_host(None), '')
+        self.assertEqual(_normalized_host(''), '')
 
     def test_dir(self):
         d = os.path.join(HERE, 'fake_archives')
