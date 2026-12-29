@@ -241,6 +241,56 @@ class LocatorTestCase(DistlibTestCase):
         self.assertFalse(locator._should_queue(
             'http://127.0.0.1:8000/project/', referrer, 'homepage'))
 
+    def test_redirect_to_non_public_host_refused(self):
+        # _should_queue() refuses direct links to non-public hosts, but a
+        # queued public page could still redirect the fetch to one.
+        from distlib import locators
+        from distlib.compat import Request, URLError
+
+        locator = SimpleScrapingLocator('https://index.example.com/simple/')
+        handler = [h for h in locator.opener.handlers
+                   if isinstance(h, locators.RedirectHandler)][0]
+        req = Request('https://index.example.com/simple/project/')
+        for location in ('http://127.0.0.1/admin',
+                         'http://2130706433/admin',
+                         'http://[::ffff:127.0.0.1]/admin',
+                         'http://169.254.169.254/latest/meta-data/',
+                         'http://10.0.0.1/admin',
+                         'http://localhost/admin',
+                         '//192.168.1.1/admin'):
+            with self.assertRaises(URLError, msg=location):
+                handler.http_error_302(req, None, 302, 'Found',
+                                       {'location': location})
+
+        # Public redirects and relative redirects are still followed.
+        followed = []
+        original = locators.BaseRedirectHandler.http_error_302
+        locators.BaseRedirectHandler.http_error_302 = (
+            lambda self, req, fp, code, msg, headers:
+            followed.append(headers['location']))
+        try:
+            handler.http_error_302(req, None, 302, 'Found',
+                                   {'location': 'https://example.com/p/'})
+            handler.http_error_302(req, None, 302, 'Found',
+                                   {'location': '/simple/other/'})
+            # A configured private index may redirect within its own
+            # host (including an equivalent spelling of it), but not
+            # to a different non-public host.
+            private = SimpleScrapingLocator('http://127.0.0.1:8000/simple/')
+            phandler = [h for h in private.opener.handlers
+                        if isinstance(h, locators.RedirectHandler)][0]
+            preq = Request('http://127.0.0.1:8000/simple/project/')
+            phandler.http_error_302(
+                preq, None, 302, 'Found',
+                {'location': 'http://2130706433:8000/simple/other/'})
+            with self.assertRaises(URLError):
+                phandler.http_error_302(
+                    preq, None, 302, 'Found',
+                    {'location': 'http://127.0.0.2:8000/admin'})
+        finally:
+            locators.BaseRedirectHandler.http_error_302 = original
+        self.assertEqual(len(followed), 3)
+
     def test_ip_literal_helpers(self):
         from distlib.locators import (_parse_ip_literal, _is_non_public_host,
                                       _normalized_host)
