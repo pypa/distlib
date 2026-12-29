@@ -1484,7 +1484,7 @@ class Progress(object):
         return result
 
     def format_duration(self, duration):
-        if (duration <= 0) and self.max is None or self.cur == self.min:
+        if not self.done and ((duration <= 0 and self.max is None) or self.cur == self.min):
             result = '??:??:??'
         # elif duration < 1:
         #     result = '--:--:--'
