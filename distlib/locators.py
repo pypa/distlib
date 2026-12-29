@@ -36,6 +36,127 @@ HTML_CONTENT_TYPE = re.compile('text/html|application/x(ht)?ml')
 DEFAULT_INDEX = 'https://pypi.org/pypi'
 
 
+def _parse_ip_literal(host):
+    if not host:
+        return None
+    host = host.rstrip('.').lower().split('%', 1)[0]
+    if ':' in host:
+        return _parse_ipv6_literal(host)
+    parts = host.split('.')
+    if not 1 <= len(parts) <= 4:
+        return None
+    values = []
+    for part in parts:
+        if not part:
+            return None
+        try:
+            if part.lower().startswith('0x'):
+                value = int(part, 16)
+            elif len(part) > 1 and part[0] == '0' and part.isdigit():
+                if all(c in '01234567' for c in part):
+                    value = int(part, 8)
+                else:
+                    value = int(part, 10)
+            elif part.isdigit():
+                value = int(part, 10)
+            else:
+                return None
+        except ValueError:
+            return None
+        values.append(value)
+    if any(value > 255 for value in values[:-1]):
+        return None
+    if values[-1] >= 256 ** (5 - len(values)):
+        return None
+    result = values[-1]
+    for index, value in enumerate(values[:-1]):
+        result += value << (8 * (3 - index))
+    return (4, result)
+
+
+def _parse_ipv6_literal(host):
+    if host.count('::') > 1:
+        return None
+    if '.' in host:
+        head, sep, tail = host.rpartition(':')
+        parsed = _parse_ip_literal(tail)
+        if parsed is None or parsed[0] != 4:
+            return None
+        host = head + ':%x:%x' % (parsed[1] >> 16,
+                                  parsed[1] & 0xffff)
+    if '::' in host:
+        left, right = host.split('::', 1)
+        left_parts = left.split(':') if left else []
+        right_parts = right.split(':') if right else []
+        missing = 8 - len(left_parts) - len(right_parts)
+        if missing < 1:
+            return None
+        parts = left_parts + ['0'] * missing + right_parts
+    else:
+        parts = host.split(':')
+        if len(parts) != 8:
+            return None
+    result = 0
+    for part in parts:
+        if not 1 <= len(part) <= 4:
+            return None
+        if not all(c in '0123456789abcdef' for c in part):
+            return None
+        result = (result << 16) + int(part, 16)
+    if result >> 32 == 0xffff:
+        return (4, result & 0xffffffff)
+    return (6, result)
+
+
+def _is_non_public_ipv4(value):
+    first = value >> 24
+    second = (value >> 16) & 0xff
+    third = (value >> 8) & 0xff
+    return (first in (0, 10, 127) or first >= 224 or
+            (first == 100 and 64 <= second <= 127) or
+            (first == 169 and second == 254) or
+            (first == 172 and 16 <= second <= 31) or
+            (first == 192 and second == 168) or
+            (first == 192 and second == 0 and third in (0, 2)) or
+            (first == 192 and second == 88 and third == 99) or
+            (first == 198 and second in (18, 19)) or
+            (first == 198 and second == 51 and third == 100) or
+            (first == 203 and second == 0 and third == 113))
+
+
+def _is_non_public_host(host):
+    if not host:
+        return False
+    normalized = host.rstrip('.').lower()
+    if normalized == 'localhost' or normalized.endswith('.localhost'):
+        return True
+    parsed = _parse_ip_literal(host)
+    if parsed is None:
+        return False
+    family, value = parsed
+    if family == 4:
+        return _is_non_public_ipv4(value)
+    if value >> 125 != 1:
+        return True
+    if value >> 112 == 0x2002:
+        return _is_non_public_ipv4((value >> 80) & 0xffffffff)
+    if value >> 96 == 0x20010000:
+        return _is_non_public_ipv4((value >> 64) & 0xffffffff)
+    return (value >> 96 == 0x20010db8 or
+            value >> 108 == 0x3fff0 or
+            value >> 80 == 0x200100020000 or
+            value >> 100 in (0x2001001, 0x2001002))
+
+
+def _normalized_host(host):
+    if not host:
+        return ''
+    address = _parse_ip_literal(host)
+    if address is not None:
+        return '%d:%d' % address
+    return host.rstrip('.').lower()
+
+
 def get_all_distribution_names(url=None):
     """
     Return all distribution names known by an index.
@@ -726,7 +847,13 @@ class SimpleScrapingLocator(Locator):
         Determine whether a link URL from a referring page and with a
         particular "rel" attribute should be queued for scraping.
         """
-        scheme, netloc, path, _, _, _ = urlparse(link)
+        try:
+            scheme, netloc, path, _, _, _ = urlparse(link)
+            host = urlparse(link).hostname
+        except ValueError:
+            logger.debug('should_queue: %s (%s) from %s -> False',
+                         link, rel, referrer)
+            return False
         if path.endswith(self.source_extensions + self.binary_extensions + self.excluded_extensions):
             result = False
         elif self.skip_externals and not link.startswith(self.base_url):
@@ -739,12 +866,16 @@ class SimpleScrapingLocator(Locator):
             result = False
         elif self._is_platform_dependent(link):
             result = False
+        elif host and ':' in host and _parse_ip_literal(host) is None:
+            result = False
+        elif _is_non_public_host(host):
+            trusted = {
+                _normalized_host(urlparse(url).hostname)
+                for url in (self.base_url, referrer)
+            }
+            result = _normalized_host(host) in trusted
         else:
-            host = netloc.split(':', 1)[0]
-            if host.lower() == 'localhost':
-                result = False
-            else:
-                result = True
+            result = True
         logger.debug('should_queue: %s (%s) from %s -> %s', link, rel, referrer, result)
         return result
 
