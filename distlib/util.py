@@ -728,7 +728,7 @@ class ExportEntry(object):
 ENTRY_RE = re.compile(
     r'''(?P<name>([^\[]\S*))
                       \s*=\s*(?P<callable>(\w+)([:\.]\w+)*)
-                      \s*(\[\s*(?P<flags>[\w-]+(=\w+)?(,\s*\w+(=\w+)?)*)\s*\])?
+                      \s*(\[\s*(?P<flags>[\w-]+(=\w+)?(,\s*[\w-]+(=\w+)?)*)\s*\])?
                       ''', re.VERBOSE)
 
 # ENTRY_RE, but only starting at the first or last character of a whitespace
