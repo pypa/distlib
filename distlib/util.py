@@ -187,7 +187,10 @@ def parse_requirement(req):
             if not m:
                 raise SyntaxError('invalid URI: %s' % remaining)
             uri = m.groups()[0]
-            t = urlparse(uri)
+            try:
+                t = urlparse(uri)
+            except ValueError:
+                raise SyntaxError('Invalid URL: %s' % uri)
             # there are issues with Python and URL parsing, so this test
             # is a bit crude. See bpo-20271, bpo-23505. Python doesn't
             # always parse invalid URLs correctly - it should raise
