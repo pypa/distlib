@@ -84,7 +84,7 @@ FILENAME_RE = re.compile(
 -(?P<vn>\d+[^-]*)
 (-(?P<bn>\d+[^-]*))?
 -(?P<py>\w+\d+(\.\w+\d+)*)
--(?P<bi>\w+)
+-(?P<bi>\w+(?:\.\w+)*)
 -(?P<ar>\w+(\.\w+)*)
 \.whl$
 ''', re.IGNORECASE | re.VERBOSE)

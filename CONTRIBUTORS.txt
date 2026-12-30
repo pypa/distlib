@@ -22,6 +22,7 @@ Thanks to:
 - Francisco Martín Brugué
 - Nicolas Cadou
 - Godefroid Chapelle
+- Chorispora
 - Julien Courteau
 - Christophe Combelles
 - Jason R. Coombs

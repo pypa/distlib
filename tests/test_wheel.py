@@ -143,6 +143,14 @@ class WheelTestCase(DistlibTestCase):
             for attr, value in zip(attrs, values):
                 self.assertEqual(getattr(w, attr), value)
 
+    def test_compressed_abi_tags(self):
+        name = 'demo-1.0-cp315-abi3.abi3t-linux_x86_64.whl'
+        wheel = Wheel(name)
+        self.assertEqual(wheel.filename, name)
+        self.assertEqual(wheel.abi, ['abi3', 'abi3t'])
+        self.assertTrue(is_compatible(name, [('cp315', 'abi3t', 'linux_x86_64')]))
+        self.assertFalse(is_compatible(name, [('cp315', 'none', 'linux_x86_64')]))
+
     def test_invalid_filename(self):
         names = (
             '',
@@ -151,6 +159,7 @@ class WheelTestCase(DistlibTestCase):
             'package-1.0.0-cp32.cp33.whl',
             'package-1.0.0-cp32.cp33-noabi.whl',
             'package-1.0.0-cp32.cp33-noabi-noarch.zip',
+            'package-1.0.0-cp315-abi3..abi3t-linux_x86_64.whl',
         )
 
         for name in names:
