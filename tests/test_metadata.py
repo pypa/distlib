@@ -749,6 +749,16 @@ class MetadataTestCase(LoggingCatcher, TempdirManager, DistlibTestCase):
         })
         self.assertEqual(md.dictionary['keywords'], [])
 
+    def test_invalid_json_metadata_types(self):
+        for content in ('null', '[]', '123', '"abc"', 'true'):
+            self.assertRaises(MetadataInvalidError, Metadata, fileobj=StringIO(content))
+        base = {'metadata_version': '2.0', 'name': 'a', 'version': '1.0', 'summary': 's'}
+        for field in ('name', 'version', 'summary', 'dynamic'):
+            mapping = dict(base)
+            mapping[field] = 123
+            self.assertRaises(MetadataInvalidError, Metadata, fileobj=StringIO(json.dumps(mapping)))
+        self.assertRaises(MetadataInvalidError, Metadata, mapping=[])
+
     def test_valid(self):
         """
         Tests to check that missing and invalid metadata is caught.
