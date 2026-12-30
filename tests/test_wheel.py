@@ -209,6 +209,23 @@ class WheelTestCase(DistlibTestCase):
         name = 'dummy-0.1-%s-none-macosx_11_0_%s.whl' % (IMPVER, arch)
         self.assertTrue(is_compatible(name))
 
+    @unittest.skipUnless(sys.platform.startswith('linux'), 'Linux only')
+    def test_compatible_tags_earlier_glibc(self):
+        arch = ARCH.replace('linux_', '')
+        floor = 5 if arch in ('x86_64', 'i686') else 17
+        parts = _get_glibc_version()
+        if len(parts) != 2 or parts[0] != 2 or parts[1] < floor:
+            self.skipTest('needs glibc 2.%d or a later 2.x' % floor)
+
+        def compatible(minor, arch=arch):
+            return is_compatible('dummy-0.1-%s-%s-manylinux_2_%d_%s.whl' % (IMPVER, ABI, minor, arch))
+
+        for minor in range(floor, parts[1] + 1):
+            self.assertTrue(compatible(minor), msg=minor)
+        self.assertFalse(compatible(floor - 1))
+        self.assertFalse(compatible(parts[1] + 1))
+        self.assertFalse(compatible(parts[1], 'aarch64' if arch != 'aarch64' else 'x86_64'))
+
     def test_is_compatible(self):
         fn = os.path.join(HERE, 'dummy-0.1-py27-none-any.whl')
         if PYVER in ('py27', 'py30', 'py31'):
@@ -371,8 +388,8 @@ class WheelTestCase(DistlibTestCase):
                     if 'manylinux1_' in arch:
                         self.assertTrue(parts >= (2, 5))
                     if 'manylinux_' in arch:
-                        s = 'manylinux_%s_%s_' % parts
-                        self.assertIn(s, arch)
+                        m = re.match(r'manylinux_(\d+)_(\d+)_', arch)
+                        self.assertLessEqual(tuple(map(int, m.groups())), parts)
 
     def test_is_compatible_limited_abi(self):
         major_version = sys.version_info.major

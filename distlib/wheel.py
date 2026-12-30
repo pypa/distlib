@@ -1112,8 +1112,14 @@ def compatible_tags():
                             result.append((''.join((IMP_PREFIX, version)), abi, 'manylinux2010_%s' % arch))
                         if parts >= (2, 17):
                             result.append((''.join((IMP_PREFIX, version)), abi, 'manylinux2014_%s' % arch))
-                        result.append((''.join(
-                            (IMP_PREFIX, version)), abi, 'manylinux_%s_%s_%s' % (parts[0], parts[1], arch)))
+                        # This and the earlier glibc 2.x releases (PEP 600), back
+                        # to 2.5 on x86_64 and i686, and 2.17 elsewhere.
+                        minors = [parts[1]]
+                        if parts[0] == 2:
+                            minors.extend(range(5 if arch in ('x86_64', 'i686') else 17, parts[1]))
+                        for minor in minors:
+                            result.append((''.join(
+                                (IMP_PREFIX, version)), abi, 'manylinux_%s_%s_%s' % (parts[0], minor, arch)))
 
     # where no ABI / arch dependency, but IMP_PREFIX dependency
     for i, version_object in enumerate(versions):
