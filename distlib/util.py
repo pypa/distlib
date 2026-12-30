@@ -142,7 +142,10 @@ def parse_marker(marker_string):
             lhs = {'op': 'or', 'lhs': lhs, 'rhs': rhs}
         return lhs, remaining
 
-    return marker(marker_string)
+    try:
+        return marker(marker_string)
+    except RuntimeError:
+        raise SyntaxError('invalid marker expression')
 
 
 def parse_requirement(req):
