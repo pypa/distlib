@@ -30,16 +30,20 @@ Released: Not yet.
       exhaust memory before the decompression cap runs. Thanks to justwild
       for the patch.
 
+    - Do not queue non-public hosts in SimpleScrapingLocator. Thanks to Antoni
+      Arliando for the patch.
+
+    - Harden regexes which were causing quadratic time processing on malformed pages.
+      Thanks to F1 Security Team HLML for the patch.
+
 - manifest
 
     - Explore the directory tree again in the next directive processed after
       ``Manifest.clear()``, so that it finds the files instead of reporting that
       none of them match. Thanks to QianEric for the patch.
 
-- locators
-
-    - Harden regexes which were causing quadratic time processing on malformed pages.
-      Thanks to F1 Security Team HLML for the patch.
+    - Match complete filenames in global and recursive manifest directives.
+      Thanks to Salaheddine Naslouby for the patch.
 
 - markers
 
@@ -94,6 +98,12 @@ Released: Not yet.
 
     - Ensure that ~/.pypirc, if created, has 0o600 permissions. Thanks to
       F1 Security Team HLML for the patch.
+
+    - Raise SyntaxError for deeply nested marker parentheses. Thanks to
+      mti4V2 for the patch.
+
+    - Keep shared prerequisites in order in Sequencer.get_steps. Thanks to
+      guobingke for the patch.
 
 - wheel
 
