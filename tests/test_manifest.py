@@ -168,6 +168,27 @@ class ManifestTestCase(DistlibTestCase):
         ])
         self.assertEqual(actual, expected)
 
+    def test_filename_boundaries(self):
+        mf = self.manifest
+        sub = os.path.join(self.base, 'sub')
+        dirs = [self.base, sub, os.path.join(sub, 'nested')]
+        exact = [os.path.join(d, 'data.txt') for d in dirs]
+        others = [os.path.join(d, 'somedata.txt') for d in dirs]
+        mf.allfiles = exact + others
+
+        mf.process_directive('global-include data.txt')
+        self.assertEqual(mf.files, set(exact))
+        mf.process_directive('global-include *data.txt')
+        mf.process_directive('recursive-exclude sub data.txt')
+        self.assertEqual(mf.files, set(others + exact[:1]))
+
+        mf.files.clear()
+        mf.process_directive('recursive-include sub data.txt')
+        self.assertEqual(mf.files, set(exact[1:]))
+        mf.process_directive('global-include *data.txt')
+        mf.process_directive('global-exclude data.txt')
+        self.assertEqual(mf.files, set(others))
+
     def test_recursive_include(self):
         mf = self.manifest
         mf.process_directive('recursive-include subdir *.txt')

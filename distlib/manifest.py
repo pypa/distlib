@@ -328,20 +328,19 @@ class Manifest(object):
                 prefix_re = self._glob_to_re(prefix)
                 assert prefix_re.startswith(start) and prefix_re.endswith(end)
                 prefix_re = prefix_re[len(start):len(prefix_re) - len(end)]
-            sep = os.sep
-            if os.sep == '\\':
-                sep = r'\\'
-            if _PYTHON_VERSION <= (3, 2):
-                pattern_re = '^' + base + sep.join((prefix_re, '.*' + pattern_re))
-            else:
-                pattern_re = pattern_re[len(start):len(pattern_re) - len(end)]
-                pattern_re = r'%s%s%s%s.*%s%s' % (start, base, prefix_re, sep, pattern_re, end)
-        else:  # no prefix -- respect anchor flag
-            if anchor:
-                if _PYTHON_VERSION <= (3, 2):
-                    pattern_re = '^' + base + pattern_re
-                else:
-                    pattern_re = r'%s%s%s' % (start, base, pattern_re[len(start):])
+            base += prefix_re + re.escape(os.sep)
+
+        if not pattern:
+            # graft and prune match everything below the directory.
+            base += '.*'
+        elif prefix is not None or not anchor:
+            # Skip complete directories, never part of the filename.
+            base += '(?:.*%s)?' % re.escape(os.sep)
+
+        if _PYTHON_VERSION <= (3, 2):
+            pattern_re = '^' + base + pattern_re
+        else:
+            pattern_re = start + base + (pattern_re[len(start):] if pattern else end)
 
         return re.compile(pattern_re)
 
