@@ -24,6 +24,12 @@ Released: Not yet.
       version: urls``, and so that a locator with no matching version no longer
       stops the search in the locators after it. Thanks to QianEric for the patch.
 
+    - Cap the size of an index response read by
+      ``SimpleScrapingLocator.get_page()`` at ``decode_size_limit``, so that a
+      plain (unencoded) response from a malicious or compromised index cannot
+      exhaust memory before the decompression cap runs. Thanks to justwild
+      for the patch.
+
 - manifest
 
     - Explore the directory tree again in the next directive processed after
