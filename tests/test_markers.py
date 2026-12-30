@@ -27,6 +27,13 @@ class MarkersTestCase(DistlibTestCase):
             self.assertRaises(SyntaxError, interpret, marker)
             self.assertRaises(SyntaxError, parse_requirement, 'demo; ' + marker)
 
+    def test_not_in_whitespace(self):
+        for sep in ('  ', '\t'):
+            marker = 'sys_platform not%sin "win32,cygwin"' % sep
+            self.assertTrue(interpret(marker, {'sys_platform': 'linux'}))
+            self.assertFalse(interpret(marker, {'sys_platform': 'win32'}))
+        self.assertRaises(SyntaxError, interpret, 'sys_platform not\nin "win32"')
+
     def test_nested_parentheses(self):
         marker = '((python_version >= "3.6") and os_name == "posix")'
         self.assertTrue(interpret(marker, {'python_version': '3.13', 'os_name': 'posix'}))
