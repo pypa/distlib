@@ -99,11 +99,20 @@ Released: Not yet.
     - Ensure that ~/.pypirc, if created, has 0o600 permissions. Thanks to
       F1 Security Team HLML for the patch.
 
+      Users are advised to run ``chmod 0600 ~/.pypirc`` ro ensure the
+      permissions are correct for ~/.pypirc.
+
     - Raise SyntaxError for deeply nested marker parentheses. Thanks to
       mti4V2 for the patch.
 
     - Keep shared prerequisites in order in Sequencer.get_steps. Thanks to
       guobingke for the patch.
+
+    - Report malformed URLs as requirement syntax errors. Thanks to
+      plalwani5 for the patch.
+
+    - Allow hyphens in every flag of an export specification. Thanks to
+      pranjalthebhatia for the patch.
 
 - wheel
 
