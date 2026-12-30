@@ -101,6 +101,15 @@ class MarkersTestCase(DistlibTestCase):
             ('3.11rc1', True),
         ])
 
+    def test_compatible_rejects_non_version_operands(self):
+        for marker in ('os_name ~= "posix"',
+                       'platform_system ~= "Linux"',
+                       'python_version ~= "abc"',
+                       'python_version ~= "3.*"',
+                       'python_version ~= ""',
+                       '"3.10" ~= os_name'):
+            self.assertRaises(SyntaxError, interpret, marker)
+
     def test_wildcard_equality(self):
         cases = [
             ('python_version == "3.*"', '3.13', True),
