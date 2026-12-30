@@ -398,7 +398,10 @@ class LegacyMetadata(object):
                     if self.metadata_version in ('1.0', '1.1'):
                         values = values.replace('\n', '\n        ')
                     else:
-                        values = values.replace('\n', '\n       |')
+                        # Leading blank lines are dropped when the header is
+                        # read, which would leave the first line's prefix
+                        # in the description.
+                        values = values.lstrip('\n').replace('\n', '\n       |')
                 values = [values]
 
             if field in _LISTTUPLEFIELDS:
