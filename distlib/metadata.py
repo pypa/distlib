@@ -351,9 +351,11 @@ class LegacyMetadata(object):
         msg = message_from_file(fileob)
         self._fields['Metadata-Version'] = msg['metadata-version']
 
-        # When reading, get all the fields we can
+        # When reading, get all the fields we can. Header names are compared
+        # case-insensitively, as by "field in msg", but only lowered once here.
+        present = set(name.lower() for name in msg.keys())
         for field in _ALL_FIELDS:
-            if field not in msg:
+            if field.lower() not in present:
                 continue
             if field in _LISTFIELDS:
                 # we can have multiple lines
@@ -713,24 +715,28 @@ class Metadata(object):
     del none_list, none_dict
 
     def __getattribute__(self, key):
+        # Read the slots with object.__getattribute__ so that each lookup
+        # does not go through this method again.
         common = object.__getattribute__(self, 'common_keys')
         mapped = object.__getattribute__(self, 'mapped_keys')
         if key in mapped:
             lk, maker = mapped[key]
-            if self._legacy:
+            legacy = object.__getattribute__(self, '_legacy')
+            if legacy:
                 if lk is None:
                     result = None if maker is None else maker()
                 else:
-                    result = self._legacy.get(lk)
+                    result = legacy.get(lk)
             else:
+                data = object.__getattribute__(self, '_data')
                 value = None if maker is None else maker()
                 if key not in ('commands', 'exports', 'modules', 'namespaces', 'classifiers'):
-                    result = self._data.get(key, value)
+                    result = data.get(key, value)
                 else:
                     # special cases for PEP 459
                     sentinel = object()
                     result = sentinel
-                    d = self._data.get('extensions')
+                    d = data.get('extensions')
                     if d:
                         if key == 'commands':
                             result = d.get('python.commands', value)
@@ -741,22 +747,25 @@ class Metadata(object):
                         else:
                             d = d.get('python.exports')
                             if not d:
-                                d = self._data.get('python.exports')
+                                d = data.get('python.exports')
                             if d:
                                 result = d.get(key, value)
                     if result is sentinel:
                         result = value
         elif key not in common:
             result = object.__getattribute__(self, key)
-        elif self._legacy:
-            result = self._legacy.get(key)
         else:
-            result = self._data.get(key)
+            legacy = object.__getattribute__(self, '_legacy')
+            if legacy:
+                result = legacy.get(key)
+            else:
+                result = object.__getattribute__(self, '_data').get(key)
         return result
 
     def _validate_value(self, key, value, scheme=None):
-        if key in self.SYNTAX_VALIDATORS:
-            pattern, exclusions = self.SYNTAX_VALIDATORS[key]
+        validators = self.SYNTAX_VALIDATORS
+        if key in validators:
+            pattern, exclusions = validators[key]
             if (scheme or self.scheme) not in exclusions:
                 m = pattern.match(value)
                 if not m:
@@ -764,20 +773,25 @@ class Metadata(object):
                                                "the '%s' property" % (value, key))
 
     def __setattr__(self, key, value):
+        if key in ('_legacy', '_data'):
+            # Internal slots: none of the checks below apply to them.
+            object.__setattr__(self, key, value)
+            return
         self._validate_value(key, value)
         common = object.__getattribute__(self, 'common_keys')
         mapped = object.__getattribute__(self, 'mapped_keys')
         if key in mapped:
             lk, _ = mapped[key]
-            if self._legacy:
+            legacy = object.__getattribute__(self, '_legacy')
+            if legacy:
                 if lk is None:
                     raise NotImplementedError
-                self._legacy[lk] = value
+                legacy[lk] = value
             elif key not in ('commands', 'exports', 'modules', 'namespaces', 'classifiers'):
-                self._data[key] = value
+                object.__getattribute__(self, '_data')[key] = value
             else:
                 # special cases for PEP 459
-                d = self._data.setdefault('extensions', {})
+                d = object.__getattribute__(self, '_data').setdefault('extensions', {})
                 if key == 'commands':
                     d['python.commands'] = value
                 elif key == 'classifiers':
@@ -796,10 +810,11 @@ class Metadata(object):
                         value = value.split()
                     else:
                         value = []
-            if self._legacy:
-                self._legacy[key] = value
+            legacy = object.__getattribute__(self, '_legacy')
+            if legacy:
+                legacy[key] = value
             else:
-                self._data[key] = value
+                object.__getattribute__(self, '_data')[key] = value
 
     @property
     def name_and_version(self):
