@@ -370,7 +370,8 @@ class LegacyMetadata(object):
         # PEP 566 specifies that the body be used for the description, if
         # available
         body = msg.get_payload()
-        self["Description"] = body if body else self["Description"]
+        if body:
+            self["Description"] = body
         # logger.debug('Attempting to set metadata for %s', self)
         # self.set_metadata_version()
 

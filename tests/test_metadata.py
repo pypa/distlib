@@ -385,6 +385,14 @@ class LegacyMetadataTestCase(LoggingCatcher, TempdirManager, DistlibTestCase):
         folded_desc = desc.replace('\n', '\n' + (8 * ' '))
         self.assertIn(folded_desc, out.getvalue())
 
+    def test_description_indented_like_the_line_prefix(self):
+        # the prefix is only removed once
+        desc = 'example::\n\n    if x:\n        run()\n                again()'
+        metadata = LegacyMetadata()
+        metadata.read_file(StringIO('Metadata-Version: 1.1\nName: example\nVersion: 1.0\n'
+                                    'Description: ' + desc.replace('\n', '\n' + (8 * ' ')) + '\n'))
+        self.assertEqual(metadata['Description'], desc)
+
     def test_project_url_with_a_comma_in_the_url(self):
         # only the first comma separates the label from the URL
         content = ('Metadata-Version: 2.1\nName: example\nVersion: 1.0\n'
