@@ -360,9 +360,32 @@ class Manifest(object):
         # character except the special characters (currently: just os.sep).
         sep = os.sep
         if os.sep == '\\':
-            # we're using a regex to manipulate a regex, so we need
-            # to escape the backslash twice
-            sep = r'\\\\'
-        escaped = r'\1[^%s]' % sep
-        pattern_re = re.sub(r'((?<!\\)(\\\\)*)\.', escaped, pattern_re)
-        return pattern_re
+            sep = r'\\'
+        replacement = '[^%s]' % sep
+        out = []
+        i = 0
+        n = len(pattern_re)
+        in_class = False
+        class_start = -1
+        while i < n:
+            ch = pattern_re[i]
+            if ch == '\\':
+                out.append(pattern_re[i:i + 2])
+                i += 2
+                continue
+            if in_class:
+                if ch == ']' and i > class_start and not (
+                    i == class_start + 1 and pattern_re[class_start] == '^'
+                ):
+                    in_class = False
+                out.append(ch)
+            elif ch == '[':
+                in_class = True
+                class_start = i + 1
+                out.append(ch)
+            elif ch == '.':
+                out.append(replacement)
+            else:
+                out.append(ch)
+            i += 1
+        return ''.join(out)

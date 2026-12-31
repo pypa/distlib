@@ -282,6 +282,75 @@ class ManifestTestCase(DistlibTestCase):
         ]
         self.assertEqual(actual, expected)
 
+    def test_glob_character_class_with_dot(self):
+        import warnings
+
+        mf = self.manifest
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter('always')
+            rx_ab = mf._translate_pattern('[a.b].py')
+            rx_dot = mf._translate_pattern('[.].py')
+            rx_neg = mf._translate_pattern('[!./]*.py')
+            rx_rbracket = mf._translate_pattern('[].].py')
+            rx_neg_rbracket = mf._translate_pattern('[!].].py')
+            rx_mixed = mf._translate_pattern('[a.b]?.py')
+            rx_bs = mf._translate_pattern(r'[a\].py')
+
+        self.assertEqual(caught, [])
+
+        base = self.base
+        self.assertIsNotNone(rx_ab.search(os.path.join(base, 'a.py')))
+        self.assertIsNotNone(rx_ab.search(os.path.join(base, '..py')))
+        self.assertIsNotNone(rx_ab.search(os.path.join(base, 'b.py')))
+        self.assertIsNone(rx_ab.search(os.path.join(base, 'ab].py')))
+        self.assertIsNone(rx_ab.search(os.path.join(base, 'sub', 'a.py')))
+
+        self.assertIsNotNone(rx_dot.search(os.path.join(base, '..py')))
+        self.assertIsNone(rx_dot.search(os.path.join(base, 'a.py')))
+
+        self.assertIsNotNone(rx_neg.search(os.path.join(base, 'foo.py')))
+        self.assertIsNone(rx_neg.search(os.path.join(base, '.hidden.py')))
+        self.assertIsNone(rx_neg.search(os.path.join(base, 'sub', 'foo.py')))
+
+        self.assertIsNotNone(rx_rbracket.search(os.path.join(base, '].py')))
+        self.assertIsNotNone(rx_rbracket.search(os.path.join(base, '..py')))
+        self.assertIsNone(rx_rbracket.search(os.path.join(base, 'a.py')))
+
+        self.assertIsNotNone(rx_neg_rbracket.search(os.path.join(base, 'a.py')))
+        self.assertIsNone(rx_neg_rbracket.search(os.path.join(base, '].py')))
+        self.assertIsNone(rx_neg_rbracket.search(os.path.join(base, '..py')))
+
+        self.assertIsNotNone(rx_mixed.search(os.path.join(base, '.x.py')))
+        self.assertIsNone(rx_mixed.search(os.path.join(base, '.', 'x.py')))
+
+        self.assertIsNotNone(rx_bs.search(os.path.join(base, 'a.py')))
+
+        # End-to-end directive matching with files on disk
+        import shutil
+        import tempfile
+
+        tmpdir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmpdir)
+        for fname in ('a.py', '..py', 'b.py', 'ab].py', '.hidden.py'):
+            with open(os.path.join(tmpdir, fname), 'wb'):
+                pass
+        mf2 = Manifest(tmpdir)
+        mf2.process_directive('include [a.b].py')
+        self.assertEqual(
+            set(os.path.relpath(f, tmpdir) for f in mf2.files),
+            set(['a.py', '..py', 'b.py']),
+        )
+
+        # Windows separator escaping branch
+        orig_sep = os.sep
+        try:
+            os.sep = '\\'
+            win_re = mf._glob_to_re('[a.b]*.py')
+            self.assertIn('[a.b]', win_re)
+            self.assertIn(r'[^\\]*', win_re)
+        finally:
+            os.sep = orig_sep
+
 
 class ManifestSymlinkTestCase(TempdirManager, DistlibTestCase):
 
