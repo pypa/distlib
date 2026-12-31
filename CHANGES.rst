@@ -61,6 +61,11 @@ Released: Not yet.
       contains a comma, instead of dropping what follows the comma.
       Thanks to Chandan Kumar for the patch.
 
+    - Read the internal ``_legacy`` and ``_data`` attributes of ``Metadata``
+      directly in ``__getattribute__()`` and ``__setattr__()``, and look up
+      header names once in ``LegacyMetadata.read_file()``, to read and use
+      metadata faster. Thanks to Gal Be for the patch.
+
 - util
 
     - Report the elapsed time for a completed progress bar whose range is
