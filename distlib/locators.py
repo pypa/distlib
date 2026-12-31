@@ -175,7 +175,41 @@ def get_all_distribution_names(url=None):
 class RedirectHandler(BaseRedirectHandler):
     """
     A class to work around a bug in some Python 3.2.x releases.
+
+    It also refuses redirects to non-public hosts. Queued links are
+    checked by ``SimpleScrapingLocator._should_queue()``, but that check
+    is bypassed if a queued (public) page redirects the fetch to a
+    loopback, private or link-local address: the request to the
+    internal service would still be made, and its response parsed as
+    an index page. A redirect to the host of the original request, or
+    to the host of the locator's configured base URL, is still allowed
+    so that a deliberately configured private index keeps working,
+    mirroring the same-host exception in ``_should_queue()``.
     """
+
+    def __init__(self, locator=None):
+        self.locator = locator
+
+    def _check_redirect_host(self, req, newurl):
+        try:
+            host = urlparse(newurl).hostname
+        except ValueError:
+            raise URLError('Refusing redirect to invalid host: %r' % newurl)
+        if host and ':' in host and _parse_ip_literal(host) is None:
+            raise URLError('Refusing redirect to invalid host: %r' % newurl)
+        if not _is_non_public_host(host):
+            return
+        trusted = set()
+        for url in (req.get_full_url(),
+                    getattr(self.locator, 'base_url', None)):
+            if url:
+                try:
+                    trusted.add(_normalized_host(urlparse(url).hostname))
+                except ValueError:
+                    pass
+        if _normalized_host(host) not in trusted:
+            raise URLError(
+                'Refusing redirect to non-public host: %r' % newurl)
 
     # There's a bug in the base version for some 3.2.x
     # (e.g. 3.2.2 on Ubuntu Oneiric). If a Location header
@@ -199,6 +233,7 @@ class RedirectHandler(BaseRedirectHandler):
                 headers.replace_header(key, newurl)
             else:
                 headers[key] = newurl
+        self._check_redirect_host(req, newurl)
         return BaseRedirectHandler.http_error_302(self, req, fp, code, msg, headers)
 
     http_error_301 = http_error_303 = http_error_307 = http_error_302
@@ -232,7 +267,7 @@ class Locator(object):
         self.scheme = scheme
         # Because of bugs in some of the handlers on some of the platforms,
         # we use our own opener rather than just using urlopen.
-        self.opener = build_opener(RedirectHandler())
+        self.opener = build_opener(RedirectHandler(self))
         # If get_project() is called from locate(), the matcher instance
         # is set from the requirement passed to locate(). See issue #18 for
         # why this can be useful to know.
