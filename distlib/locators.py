@@ -188,7 +188,6 @@ class RedirectHandler(BaseRedirectHandler):
     """
 
     def __init__(self, locator=None):
-        BaseRedirectHandler.__init__(self)
         self.locator = locator
 
     def _check_redirect_host(self, req, newurl):
