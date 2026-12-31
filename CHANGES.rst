@@ -61,6 +61,9 @@ Released: Not yet.
       contains a comma, instead of dropping what follows the comma.
       Thanks to Chandan Kumar for the patch.
 
+    - Fix #364: Remove the line prefix of a description in legacy metadata only
+      once when reading it, so that indented lines keep their indentation.
+
 - util
 
     - Report the elapsed time for a completed progress bar whose range is
