@@ -7,6 +7,7 @@
 from __future__ import unicode_literals
 import gzip
 import io
+import json
 import os
 import posixpath
 try:
@@ -747,6 +748,29 @@ class LocatorTestCase(DistlibTestCase):
             locator._read_response(io.BytesIO(payload))
         payload = payload[:-1]  # at limit
         self.assertEqual(locator._read_response(io.BytesIO(payload)), payload)
+
+    def test_json_response_limit(self):
+        # The size cap must also apply to the JSON interface.
+        name = 'foo'
+        payload = json.dumps({
+            'info': {'name': name, 'version': '0.1', 'license': 'MIT', 'summary': 'A project'},
+            'urls': [],
+            'releases': {'0.1': []},
+        }).encode('utf-8')
+
+        class Opener(object):
+            def open(self, url):
+                return io.BytesIO(payload)
+
+        locator = PyPIJSONLocator('https://pypi.org/pypi/')
+        locator.opener = Opener()
+        locator.decode_size_limit = len(payload)
+        self.assertIn('0.1', locator.get_project(name))
+        self.assertEqual(locator.get_errors(), [])
+        locator.clear_cache()
+        locator.decode_size_limit -= 1
+        self.assertNotIn('0.1', locator.get_project(name))
+        self.assertIn('exceeds', locator.get_errors()[0])
 
 
 if __name__ == '__main__':  # pragma: no cover

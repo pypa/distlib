@@ -537,6 +537,9 @@ to specify the hashing algorithm to use, specify a tuple such as ``('sha1',
 '0123456789abcdef...')``. The hashing algorithm must be one that's supported by the
 :mod:`hashlib` module.
 
+If the download is incomplete, or if its digest doesn't match, an exception is raised
+and ``destfile`` is removed, so that it can't be mistaken for a good download.
+
 Benefits to using this method over plain :func:`~urllib.request.urlretrieve` are:
 
 * It will use the ``ssl_verifier``, if set, to ensure that the download is

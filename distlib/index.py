@@ -374,6 +374,10 @@ class PackageIndex(object):
         done during download and checking that the downloaded data
         matched any expected value.
 
+        If the download fails, is incomplete or doesn't match the expected
+        digest, an exception is raised and ``destfile`` is removed. If the
+        request itself fails, an existing ``destfile`` is left unchanged.
+
         :param url: The URL of the file to be downloaded (assumed to be
                     available via an HTTP GET request).
         :param destfile: The pathname where the downloaded file is to be
@@ -397,47 +401,70 @@ class PackageIndex(object):
         # The following code is equivalent to urlretrieve.
         # We need to do it this way so that we can compute the
         # digest of the file as we go.
-        with open(destfile, 'wb') as dfp:
-            # addinfourl is not a context manager on 2.x
-            # so we have to use try/finally
-            sfp = self.send_request(Request(url))
+        # addinfourl is not a context manager on 2.x
+        # so we have to use try/finally
+        sfp = self.send_request(Request(url))
+        try:
+            dfp = open(destfile, 'wb')
+            verified = False
             try:
-                headers = sfp.info()
-                blocksize = 8192
-                size = -1
-                read = 0
-                blocknum = 0
-                if "content-length" in headers:
-                    size = int(headers["Content-Length"])
-                if reporthook:
-                    reporthook(blocknum, blocksize, size)
-                while True:
-                    block = sfp.read(blocksize)
-                    if not block:
-                        break
-                    read += len(block)
-                    dfp.write(block)
-                    if digester:
-                        digester.update(block)
-                    blocknum += 1
+                with dfp:
+                    headers = sfp.info()
+                    blocksize = 8192
+                    size = -1
+                    read = 0
+                    blocknum = 0
+                    if "content-length" in headers:
+                        size = int(headers["Content-Length"])
                     if reporthook:
                         reporthook(blocknum, blocksize, size)
-            finally:
-                sfp.close()
+                    while True:
+                        block = sfp.read(blocksize)
+                        if not block:
+                            break
+                        read += len(block)
+                        dfp.write(block)
+                        if digester:
+                            digester.update(block)
+                        blocknum += 1
+                        if reporthook:
+                            reporthook(blocknum, blocksize, size)
 
-        # check that we got the whole file, if we can
-        if size >= 0 and read < size:
-            raise DistlibException(
-                'retrieval incomplete: got only %d out of %d bytes'
-                % (read, size))
-        # if we have a digest, it must match.
-        if digester:
-            actual = digester.hexdigest()
-            if digest != actual:
-                raise DistlibException('%s digest mismatch for %s: expected '
-                                       '%s, got %s' % (hasher, destfile,
-                                                       digest, actual))
-            logger.debug('Digest verified: %s', digest)
+                # check that we got the whole file, if we can
+                if size >= 0 and read < size:
+                    raise DistlibException(
+                        'retrieval incomplete: got only %d out of %d bytes'
+                        % (read, size))
+                # if we have a digest, it must match.
+                if digester:
+                    actual = digester.hexdigest()
+                    if digest != actual:
+                        raise DistlibException('%s digest mismatch for %s: expected '
+                                               '%s, got %s' % (hasher, destfile,
+                                                               digest, actual))
+                    logger.debug('Digest verified: %s', digest)
+                verified = True
+            finally:
+                if not verified:
+                    self._discard_download(destfile)
+        finally:
+            sfp.close()
+
+    def _discard_download(self, destfile):
+        """
+        Remove a file whose download failed or didn't match its digest, so
+        that it can't be mistaken for a good one.
+        """
+        # If destfile is a link, it's the target which has the bad data.
+        path = os.path.realpath(destfile)
+        # Leave things like /dev/null alone.
+        if os.path.isfile(path):
+            try:
+                os.remove(path)
+            except OSError:  # pragma: no cover
+                # Don't hide the reason why the download failed.
+                logger.warning('Unable to remove failed download %s', path,
+                               exc_info=True)
 
     def send_request(self, req):
         """

@@ -4,6 +4,8 @@
 # Licensed to the Python Software Foundation under a contributor agreement.
 # See LICENSE.txt and CONTRIBUTORS.txt.
 #
+import hashlib
+import io
 import json
 import logging
 import os
@@ -23,7 +25,7 @@ except ImportError:
 import time
 
 from compat import unittest, Request
-from support import DistlibTestCase, in_github_workflow
+from support import DistlibTestCase, TempdirManager, in_github_workflow, skip_unless_symlink
 if ssl:
     from support import HTTPSServerThread
 
@@ -322,7 +324,7 @@ class PackageIndexTestCase(DistlibTestCase):
             url = 'https://localhost:%d/README.txt' % server.port
             fd, fn = tempfile.mkstemp()
             os.close(fd)
-            self.addCleanup(os.remove, fn)
+            self.addCleanup(lambda: os.path.exists(fn) and os.remove(fn))
             with open(os.path.join(HERE, 'testsrc', 'README.txt'), 'rb') as f:
                 data = f.read()
             self.index.ssl_verifier = HTTPSHandler(certfile)
@@ -338,6 +340,7 @@ class PackageIndexTestCase(DistlibTestCase):
                 self.assertEqual(data, f.read())
             # bad digest
             self.assertRaises(DistlibException, self.index.download_file, url, fn, digest[:-1] + '8')
+            self.assertFalse(os.path.exists(fn))
 
     @unittest.skipIf('SKIP_ONLINE' in os.environ, 'Skipping online test')
     @unittest.skipUnless(ssl, 'SSL required for this test.')
@@ -352,6 +355,87 @@ class PackageIndexTestCase(DistlibTestCase):
         else:
             msg = None
         self.assertEqual(len(result), 0, msg)
+
+
+class FakeResponse(io.BytesIO):
+    """
+    A response to a download request. The Content-Length can be made larger
+    than the data, as if the connection had been lost.
+    """
+    def __init__(self, data, size=None):
+        super(FakeResponse, self).__init__(data)
+        self.size = len(data) if size is None else size
+
+    def info(self):
+        return {'content-length': str(self.size), 'Content-Length': str(self.size)}
+
+
+class DownloadFileTestCase(TempdirManager, DistlibTestCase):
+    data = b'some data' * 1000
+
+    def setUp(self):
+        super(DownloadFileTestCase, self).setUp()
+        self.index = PackageIndex()
+        self.index.send_request = lambda req: self.response
+        self.response = FakeResponse(self.data)
+        self.destfile = os.path.join(self.mkdtemp(), 'foo-0.1.tar.gz')
+
+    def download(self, digest=None, reporthook=None):
+        self.index.download_file('https://example.com/foo-0.1.tar.gz', self.destfile, digest, reporthook)
+
+    def check_destfile(self, expected):
+        with open(self.destfile, 'rb') as f:
+            self.assertEqual(f.read(), expected)
+
+    def test_good_digest(self):
+        self.download(('sha256', hashlib.sha256(self.data).hexdigest()))
+        self.check_destfile(self.data)
+        self.assertTrue(self.response.closed)
+
+    def test_bad_digest(self):
+        with self.assertRaises(DistlibException) as ctx:
+            self.download(('sha256', '0' * 64))
+        self.assertIn('digest mismatch', str(ctx.exception))
+        self.assertFalse(os.path.exists(self.destfile))
+        self.assertTrue(self.response.closed)
+
+    def test_incomplete(self):
+        self.response = FakeResponse(self.data, len(self.data) + 1)
+        with self.assertRaises(DistlibException) as ctx:
+            self.download()
+        self.assertIn('retrieval incomplete', str(ctx.exception))
+        self.assertFalse(os.path.exists(self.destfile))
+
+    def test_interrupted(self):
+        def reporthook(blocknum, blocksize, size):
+            if blocknum:
+                raise KeyboardInterrupt()
+
+        self.assertRaises(KeyboardInterrupt, self.download, None, reporthook)
+        self.assertFalse(os.path.exists(self.destfile))
+
+    @skip_unless_symlink
+    def test_bad_digest_symlink(self):
+        target = self.destfile + '.target'
+        os.symlink(target, self.destfile)
+        self.assertRaises(DistlibException, self.download, '0' * 32)
+        self.assertFalse(os.path.exists(target))
+
+    @unittest.skipIf(os.name != 'posix', 'Needs a special file')
+    def test_bad_digest_special_file(self):
+        self.destfile = os.devnull
+        self.assertRaises(DistlibException, self.download, '0' * 32)
+        self.assertTrue(os.path.exists(os.devnull))
+
+    def test_failed_request(self):
+        def send_request(req):
+            raise URLError('no route to host')
+
+        self.index.send_request = send_request
+        with open(self.destfile, 'wb') as f:
+            f.write(b'an earlier download')
+        self.assertRaises(URLError, self.download)
+        self.check_destfile(b'an earlier download')
 
 
 if __name__ == '__main__':  # pragma: no cover
