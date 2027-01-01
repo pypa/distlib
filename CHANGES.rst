@@ -114,6 +114,14 @@ Released: Not yet.
     - Allow hyphens in every flag of an export specification. Thanks to
       pranjalthebhatia for the patch.
 
+    - Have the ``ssl`` module check the host name as part of the handshake in
+      ``HTTPSConnection``, rather than matching the certificate afterwards with
+      ``match_hostname()``, which the standard library no longer has from
+      Python 3.12. On current Python versions, this means that an IP address
+      is matched against the IP addresses in the certificate and not against
+      its DNS names, and that a wildcard has to stand for a whole label. Thanks
+      to Manoj Kumar for the patch.
+
 - wheel
 
     - Check only the directory segments of a ``Wheel.update()`` entry for

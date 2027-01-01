@@ -1636,14 +1636,20 @@ if ssl:
             if getattr(self, 'cert_file', None):
                 context.load_cert_chain(self.cert_file, self.key_file)
             kwargs = {}
+            check_hostname = False
             if self.ca_certs:
                 context.verify_mode = ssl.CERT_REQUIRED
                 context.load_verify_locations(cafile=self.ca_certs)
-                if getattr(ssl, 'HAS_SNI', False):
+                # Have the ssl module check the host name as part of the
+                # handshake where it can (Python 2.7.9+ and 3.4+), rather than
+                # matching the certificate ourselves afterwards.
+                if self.check_domain and hasattr(context, 'check_hostname'):
+                    context.check_hostname = check_hostname = True
+                if check_hostname or getattr(ssl, 'HAS_SNI', False):
                     kwargs['server_hostname'] = server_host
 
             self.sock = context.wrap_socket(sock, **kwargs)
-            if self.ca_certs and self.check_domain:
+            if self.ca_certs and self.check_domain and not check_hostname:  # pragma: no cover
                 try:
                     match_hostname(self.sock.getpeercert(), server_host)
                     logger.debug('Host verified: %s', server_host)

@@ -1648,5 +1648,105 @@ class HTTPSTunnelTestCase(DistlibTestCase):
             response.close()
 
 
+@unittest.skipIf(ssl is None, 'SSL not available')
+class HTTPSHostNameTestCase(DistlibTestCase):
+    """
+    The ssl module checks the host name against the server's certificate, as
+    part of the handshake.
+    """
+
+    # keycert.pem is for the name localhost. The other two are for the address
+    # 127.0.0.1, which keycert_ip.pem has as an iPAddress and
+    # keycert_ip_as_dns.pem has, as text, as a dNSName.
+
+    def start_server(self, certname):
+        import socket
+        import threading
+
+        context = ssl.SSLContext(ssl.PROTOCOL_SSLv23)
+        context.load_cert_chain(os.path.join(HERE, certname))
+        listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        listener.bind(('127.0.0.1', 0))
+        listener.listen(5)
+        self.addCleanup(listener.close)
+
+        def serve():
+            while True:
+                try:
+                    conn, _ = listener.accept()
+                except Exception:
+                    return
+                try:
+                    conn.settimeout(10)
+                    conn = context.wrap_socket(conn, server_side=True)
+                    data = b''
+                    while b'\r\n\r\n' not in data:
+                        chunk = conn.recv(4096)
+                        if not chunk:
+                            break
+                        data += chunk
+                    else:
+                        conn.sendall(b'HTTP/1.0 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nOK')
+                except Exception:
+                    pass
+                finally:
+                    conn.close()
+
+        t = threading.Thread(target=serve)
+        t.daemon = True
+        t.start()
+        return listener.getsockname()[1]
+
+    def fetch(self, host, certname, check_domain=True):
+        from distlib.compat import build_opener
+        from distlib.util import HTTPSHandler
+        try:
+            from urllib.request import ProxyHandler
+        except ImportError:  # pragma: no cover
+            from urllib2 import ProxyHandler
+
+        port = self.start_server(certname)
+        handler = HTTPSHandler(os.path.join(HERE, certname), check_domain)
+        response = build_opener(ProxyHandler({}), handler).open('https://%s:%d/' % (host, port), timeout=10)
+        try:
+            return response.read()
+        finally:
+            response.close()
+
+    def assertMismatch(self, host, certname):
+        from distlib.compat import CertificateError, URLError
+        self.assertRaises((CertificateError, URLError, ssl.SSLError), self.fetch, host, certname)
+        # It's the host name which is refused, not the certificate.
+        self.assertEqual(self.fetch(host, certname, check_domain=False), b'OK')
+
+    def test_context_checks_host_name(self):
+        from distlib.util import HTTPSConnection
+
+        port = self.start_server('keycert.pem')
+        for check_domain in (True, False):
+            conn = HTTPSConnection('localhost', port, timeout=10)
+            conn.ca_certs = os.path.join(HERE, 'keycert.pem')
+            conn.check_domain = check_domain
+            conn.connect()
+            try:
+                self.assertEqual(conn.sock.context.check_hostname, check_domain)
+            finally:
+                conn.close()
+
+    def test_matching_name(self):
+        self.assertEqual(self.fetch('localhost', 'keycert.pem'), b'OK')
+
+    def test_name_does_not_match_address(self):
+        self.assertMismatch('127.0.0.1', 'keycert.pem')
+
+    @unittest.skipIf(sys.version_info[0] < 3, 'Python 2 does not match IP addresses')
+    def test_matching_address(self):
+        self.assertEqual(self.fetch('127.0.0.1', 'keycert_ip.pem'), b'OK')
+
+    @unittest.skipIf(sys.version_info[0] < 3, 'Python 2 does not match IP addresses')
+    def test_address_is_not_matched_as_name(self):
+        self.assertMismatch('127.0.0.1', 'keycert_ip_as_dns.pem')
+
+
 if __name__ == '__main__':  # pragma: no cover
     unittest.main()
