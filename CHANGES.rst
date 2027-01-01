@@ -51,6 +51,10 @@ Released: Not yet.
       requires, so that ``extra == "foo_bar"`` matches the extra ``Foo-Bar``.
       Thanks to Romil Patel for the patch.
 
+    - Raise ``SyntaxError`` instead of ``RecursionError`` when evaluating a
+      marker with a very long ``and``/``or`` chain. Thanks to Bhavesh Sharma
+      for the patch.
+
 - metadata
 
     - Read and write every ``Dynamic`` header of legacy metadata, as a list, as
