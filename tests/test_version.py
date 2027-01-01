@@ -219,6 +219,18 @@ class VersionTestCase(DistlibTestCase):
         for version in versions:
             self.assertRaises(UnsupportedVersionError, NV, version)
 
+    def test_implicit_post_release(self):
+        for short, explicit in (('1.0-1', '1.0.post1'),
+                                ('1.0-00', '1.0.post0'),
+                                ('2!1.0rc1-2.dev3+local', '2!1.0rc1.post2.dev3+local')):
+            self.assertEqual(NV(short), NV(explicit))
+            self.assertEqual(hash(NV(short)), hash(NV(explicit)))
+            self.assertTrue(NM('demo == ' + short).match(explicit))
+        self.assertLess(NV('1.0-2'), NV('1.0-10'))
+        self.assertFalse(NM('demo > 1.0').match('1.0-1'))
+        for invalid in ('1.0-', '1.0--1', '1.0_1', '1.0-1-2'):
+            self.assertRaises(UnsupportedVersionError, NV, invalid)
+
     def test_release_clause_preserves_trailing_zeroes(self):
         version = NV('1.2.0')
         self.assertEqual(version.parse('1.2.0'), (0, (1, 2), ('z',), ('_',), ('final',), ()))
