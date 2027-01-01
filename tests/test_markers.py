@@ -33,6 +33,15 @@ class MarkersTestCase(DistlibTestCase):
         self.assertFalse(interpret(marker, {'python_version': '3.13', 'os_name': 'nt'}))
         self.assertIsNotNone(parse_requirement('demo; ' + marker))
 
+    def test_deeply_chained_marker(self):
+        # A flat and-chain builds a left-deep tree; evaluating it must
+        # raise SyntaxError, not RecursionError.
+        marker = "python_version < '3' and " * 1000 + "python_version < '4'"
+        self.assertRaises(SyntaxError, interpret, marker)
+        marker = "python_version < '4' and " * 10 + "os_name == 'posix'"
+        self.assertTrue(interpret(marker, {'python_version': '3.13',
+                                            'os_name': 'posix'}))
+
     def _check_compatible(self, marker, variable, cases):
         for version, expected in cases:
             self.assertEqual(interpret(marker, {variable: version}), expected, version)

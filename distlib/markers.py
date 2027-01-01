@@ -88,11 +88,13 @@ class Evaluator(object):
         'not in': lambda x, y: x not in y,
     }
 
-    def evaluate(self, expr, context):
+    def evaluate(self, expr, context, _depth=0):
         """
         Evaluate a marker expression returned by the :func:`parse_requirement`
         function in the specified context.
         """
+        if _depth > 200:
+            raise SyntaxError('marker expression nested too deeply')
         if isinstance(expr, string_types):
             if expr[0] in '\'"':
                 result = expr[1:-1]
@@ -110,8 +112,8 @@ class Evaluator(object):
             if _is_literal(expr['lhs']) and _is_literal(expr['rhs']):
                 raise SyntaxError('invalid comparison: %s %s %s' % (elhs, op, erhs))
 
-            lhs = self.evaluate(elhs, context)
-            rhs = self.evaluate(erhs, context)
+            lhs = self.evaluate(elhs, context, _depth + 1)
+            rhs = self.evaluate(erhs, context, _depth + 1)
             if 'extra' in (elhs, erhs) and isinstance(lhs, string_types) and isinstance(rhs, string_types):
                 # Extra names are compared in their normalized form (PEP 685).
                 lhs = normalize_name(lhs)
