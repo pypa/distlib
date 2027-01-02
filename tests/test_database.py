@@ -1106,7 +1106,7 @@ class DepGraphTestCase(LoggingCatcher, DistlibTestCase):
         from distlib.database import make_dist
 
         foo = make_dist('foo', '1.0')
-        for req in ('foo>=2004d', 'foo[bar]>=2004d', 'foo==2004d; extra == "bar"'):
+        for req in ('foo (>=2004d)', 'foo>=2004d', 'foo[bar]>=2004d', 'foo==2004d; extra == "bar"'):
             app = make_dist('app', '1.0')
             app.metadata.add_requirements([req])
             self.assertEqual(make_graph([app]).missing, {app: [req]})

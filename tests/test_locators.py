@@ -322,7 +322,9 @@ class LocatorTestCase(DistlibTestCase):
         finder = DependencyFinder()
         finder.scheme = get_scheme('normalized')
         for req in ('foo (>=2004d)', 'foo>=2004d', 'foo[bar]>=2004d', 'foo==2004d; extra == "bar"'):
-            self.assertTrue(finder.get_matcher(req).match('1.0'), req)
+            matcher = finder.get_matcher(req)
+            self.assertEqual(matcher.key, 'foo', req)
+            self.assertTrue(matcher.match('1.0'), req)
 
     def test_aggregation_with_constraint(self):
         d = os.path.join(HERE, 'fake_archives')
