@@ -716,6 +716,7 @@ class Wheel(object):
                                 script = '%s = %s' % (k, v)
                                 filenames = maker.make(script)
                                 fileop.set_executable_mode(filenames)
+                                outfiles.extend(f for f in filenames if f not in outfiles)
 
                             if gui_scripts:
                                 options = {'gui': True}
@@ -723,6 +724,7 @@ class Wheel(object):
                                     script = '%s = %s' % (k, v)
                                     filenames = maker.make(script, options)
                                     fileop.set_executable_mode(filenames)
+                                    outfiles.extend(f for f in filenames if f not in outfiles)
 
                     p = os.path.join(libdir, info_dir)
                     dist = InstalledDistribution(p)

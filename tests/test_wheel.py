@@ -605,6 +605,46 @@ class WheelTestCase(DistlibTestCase):
             if not sysconfig.is_python_build():
                 self.assertIn(expected, data)
 
+    def test_install_records_generated_scripts(self):
+        workdir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, workdir)
+        files = {
+            'demo.py': 'def main():\n    pass\n',
+            'demo-1.0.dist-info/METADATA': 'Metadata-Version: 2.1\nName: demo\nVersion: 1.0\n',
+            'demo-1.0.dist-info/WHEEL': 'Wheel-Version: 1.0\nGenerator: test\n'
+                                        'Root-Is-Purelib: true\nTag: py2.py3-none-any\n',
+            'demo-1.0.dist-info/entry_points.txt': '[console_scripts]\ndemo = demo:main\n\n'
+                                                   '[gui_scripts]\ndemo-gui = demo:main\n',
+            # replaced by the entry point with the same name
+            'demo-1.0.data/scripts/demo': '#!python\n',
+        }
+        fn = os.path.join(workdir, 'demo-1.0-py2.py3-none-any.whl')
+        with ZipFile(fn, 'w') as zf:
+            for name in files:
+                zf.writestr(name, files[name])
+            zf.writestr('demo-1.0.dist-info/RECORD', ''.join('%s,,\n' % name for name in list(files) +
+                                                               ['demo-1.0.dist-info/RECORD']))
+        paths = {'prefix': os.path.join(workdir, 'env')}
+        for key in ('purelib', 'platlib', 'headers', 'scripts', 'data'):
+            paths[key] = os.path.join(paths['prefix'], key)
+            os.makedirs(paths[key])
+
+        maker = ScriptMaker(None, None)
+        maker.clobber = True
+        dist = Wheel(fn).install(paths, maker)
+
+        scripts = set(os.path.join(paths['scripts'], name) for name in os.listdir(paths['scripts']))
+        self.assertEqual(len(scripts), 4)  # with and without the X.Y suffix
+        recorded = {}
+        for path, digest, size in dist.list_installed_files():
+            path = os.path.normpath(os.path.join(paths['purelib'], path))
+            self.assertNotIn(path, recorded)
+            recorded[path] = (digest, size)
+        self.assertEqual(scripts - set(recorded), set())
+        for path in scripts:
+            self.assertTrue(all(recorded[path]), 'no hash or size for %s' % path)
+        self.assertEqual(dist.check_installed_files(), [])
+
     def test_verify(self):
         fn = os.path.join(HERE, 'dummy-0.1-py27-none-any.whl')
         w = Wheel(fn)
