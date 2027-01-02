@@ -15,6 +15,11 @@ Released: Not yet.
     - Stop following cycles when displaying a dependency graph. Thanks to
       Andy Zhang for the patch.
 
+    - Use only the name of a requirement whose version can't be read, such as
+      ``foo>=2004d``, when it has no space after the name, instead of raising an
+      exception in ``make_graph()``, ``matches_requirement()`` and
+      ``DependencyFinder.get_matcher()``. Thanks to Thejesh for the patch.
+
 - locators
 
     - Skip the ``urls`` and ``digests`` entries of a project's result when

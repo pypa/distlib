@@ -1298,8 +1298,7 @@ class DependencyFinder(object):
             matcher = self.scheme.matcher(reqt)
         except UnsupportedVersionError:  # pragma: no cover
             # XXX compat-mode if cannot read the version
-            name = reqt.split()[0]
-            matcher = self.scheme.matcher(name)
+            matcher = self.scheme.matcher(parse_requirement(reqt).name)
         return matcher
 
     def find_providers(self, reqt):
