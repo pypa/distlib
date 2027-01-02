@@ -123,6 +123,9 @@ Released: Not yet.
     - Fix ``Wheel.update()`` version bumping for PEP 440 local and hyphenated
       versions. Thanks to Kaushik for the patch.
 
+    - Record the scripts generated from entry points in ``RECORD`` when installing
+      a wheel. Thanks to Thejesh for the patch.
+
 - docs
 
     - Use the real parameter names in the API reference, for ``ScriptMaker``,
