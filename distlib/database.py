@@ -416,8 +416,7 @@ class Distribution(object):
         except UnsupportedVersionError:
             # XXX compat-mode if cannot read the version
             logger.warning('could not read version %r - using name only', req)
-            name = req.split()[0]
-            matcher = scheme.matcher(name)
+            matcher = scheme.matcher(r.name)
 
         name = matcher.key  # case-insensitive
 
@@ -1253,8 +1252,7 @@ def make_graph(dists, scheme='default'):
             except UnsupportedVersionError:
                 # XXX compat-mode if cannot read the version
                 logger.warning('could not read version %r - using name only', req)
-                name = req.split()[0]
-                matcher = scheme.matcher(name)
+                matcher = scheme.matcher(parse_requirement(req).name)
 
             name = matcher.key  # case-insensitive
 

@@ -25,6 +25,7 @@ from distlib.database import (Distribution, DistributionPath, make_graph, make_d
 from distlib.locators import (SimpleScrapingLocator, PyPIRPCLocator, PyPIJSONLocator, DirectoryLocator, DistPathLocator,
                               AggregatingLocator, JSONLocator, DependencyFinder, locate, get_all_distribution_names,
                               default_locator, Page)
+from distlib.version import get_scheme
 
 HERE = os.path.abspath(os.path.dirname(__file__))
 
@@ -316,6 +317,14 @@ class LocatorTestCase(DistlibTestCase):
 
         finally:
             sys.path.pop(0)
+
+    def test_get_matcher_bad_version(self):
+        finder = DependencyFinder()
+        finder.scheme = get_scheme('normalized')
+        for req in ('foo (>=2004d)', 'foo>=2004d', 'foo[bar]>=2004d', 'foo==2004d; extra == "bar"'):
+            matcher = finder.get_matcher(req)
+            self.assertEqual(matcher.key, 'foo', req)
+            self.assertTrue(matcher.match('1.0'), req)
 
     def test_aggregation_with_constraint(self):
         d = os.path.join(HERE, 'fake_archives')

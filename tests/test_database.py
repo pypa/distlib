@@ -1101,6 +1101,20 @@ class DepGraphTestCase(LoggingCatcher, DistlibTestCase):
 
         self.checkLists(matches, expected)
 
+    def test_bad_version_without_space(self):
+        # These should use the name only, as 'foo (>=2004d)' does.
+        from distlib.database import make_dist
+
+        foo = make_dist('foo', '1.0')
+        for req in ('foo (>=2004d)', 'foo>=2004d', 'foo[bar]>=2004d', 'foo==2004d; extra == "bar"'):
+            app = make_dist('app', '1.0')
+            app.metadata.add_requirements([req])
+            self.assertEqual(make_graph([app]).missing, {app: [req]})
+            graph = make_graph([app, foo])
+            self.assertEqual(graph.missing, {})
+            self.assertEqual(graph.adjacency_list[app], [(foo, req)])
+            self.assertTrue(foo.matches_requirement(req))
+
     def test_repr_cycle(self):
         from distlib.database import make_dist
 
