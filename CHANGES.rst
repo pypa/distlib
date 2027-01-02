@@ -15,7 +15,16 @@ Released: Not yet.
     - Stop following cycles when displaying a dependency graph. Thanks to
       Andy Zhang for the patch.
 
+- index
+
+    - Remove the destination file in ``PackageIndex.download_file()`` when the
+      download is incomplete or doesn't match its digest, instead of leaving it
+      in place, and don't empty an existing file when the request fails.
+
 - locators
+
+    - Cap the size of the response read by ``PyPIJSONLocator`` at
+      ``decode_size_limit``, as ``SimpleScrapingLocator`` already does.
 
     - Skip the ``urls`` and ``digests`` entries of a project's result when
       ``AggregatingLocator`` checks the versions found by one of its locators

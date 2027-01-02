@@ -220,6 +220,14 @@ class Locator(object):
 
     downloadable_extensions = source_extensions + ('.whl', )
 
+    # Upper bound, in bytes, on the size of an index response, both as received
+    # and, if it has a Content-Encoding, as inflated. A compressed response can
+    # expand by a very large ratio (a few hundred KB inflating to hundreds of
+    # MB), so both are capped to avoid unbounded memory use from a malicious or
+    # compromised index. Index responses are listings, so this limit is
+    # generous.
+    decode_size_limit = 100 * 1024 * 1024
+
     def __init__(self, scheme='default'):
         """
         Initialise an instance.
@@ -238,6 +246,24 @@ class Locator(object):
         # why this can be useful to know.
         self.matcher = None
         self.errors = queue.Queue()
+
+    def _read_response(self, resp):
+        # Read at most one byte past the limit so an oversize plain (or
+        # still-compressed) index response cannot exhaust memory before
+        # the decompression cap in _decompress() ever runs.
+        limit = self.decode_size_limit
+        chunks = []
+        remaining = limit + 1
+        while remaining > 0:
+            chunk = resp.read(min(65536, remaining))
+            if not chunk:
+                break
+            chunks.append(chunk)
+            remaining -= len(chunk)
+        data = b''.join(chunks)
+        if len(data) > limit:
+            raise DistlibException('Index response exceeds %d bytes' % limit)
+        return data
 
     def get_errors(self):
         """
@@ -592,7 +618,7 @@ class PyPIJSONLocator(Locator):
         url = urljoin(self.base_url, '%s/json' % quote(name))
         try:
             resp = self.opener.open(url)
-            data = resp.read().decode()  # for now
+            data = self._read_response(resp).decode()  # for now
             d = json.loads(data)
             md = Metadata(scheme=self.scheme)
             data = d['info']
@@ -710,13 +736,6 @@ class SimpleScrapingLocator(Locator):
     as pip's PackageFinder, which works in an analogous fashion.
     """
 
-    # Upper bound, in bytes, on the size a Content-Encoded index response
-    # may inflate to. A compressed response can expand by a very large ratio
-    # (a few hundred KB inflating to hundreds of MB), so decompression is
-    # capped to avoid unbounded memory use from a malicious or compromised
-    # index. Index pages are HTML listings, so this limit is generous.
-    decode_size_limit = 100 * 1024 * 1024
-
     def _decompress(self, data, decompressor):
         # Decompress and abort if the inflated output would exceed
         # decode_size_limit. zlib's decompress(max_length) bounds the output
@@ -732,24 +751,6 @@ class SimpleScrapingLocator(Locator):
             raise DistlibException('Decompressed index response exceeds '
                                    '%d bytes' % limit)
         return produced
-
-    def _read_response(self, resp):
-        # Read at most one byte past the limit so an oversize plain (or
-        # still-compressed) index response cannot exhaust memory before
-        # the decompression cap in _decompress() ever runs.
-        limit = self.decode_size_limit
-        chunks = []
-        remaining = limit + 1
-        while remaining > 0:
-            chunk = resp.read(min(65536, remaining))
-            if not chunk:
-                break
-            chunks.append(chunk)
-            remaining -= len(chunk)
-        data = b''.join(chunks)
-        if len(data) > limit:
-            raise DistlibException('Index response exceeds %d bytes' % limit)
-        return data
 
     def __init__(self, url, timeout=None, num_workers=10, **kwargs):
         """
