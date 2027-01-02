@@ -615,8 +615,9 @@ class WheelTestCase(DistlibTestCase):
                                         'Root-Is-Purelib: true\nTag: py2.py3-none-any\n',
             'demo-1.0.dist-info/entry_points.txt': '[console_scripts]\ndemo = demo:main\n\n'
                                                    '[gui_scripts]\ndemo-gui = demo:main\n',
-            # replaced by the entry point with the same name
+            # replaced by the entry points with the same names
             'demo-1.0.data/scripts/demo': '#!python\n',
+            'demo-1.0.data/scripts/demo-gui': '#!python\n',
         }
         fn = os.path.join(workdir, 'demo-1.0-py2.py3-none-any.whl')
         with ZipFile(fn, 'w') as zf:
